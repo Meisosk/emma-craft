@@ -20,7 +20,7 @@ function WelcomePage() {
       >
         <Box sx={{ display: "flex", flexDirection: "column" }}>
           <Typography variant="h4" sx={{ color: "primary.main" }}>
-            Welcome to sosk-scaf!
+            Welcome to Emma Craft!
           </Typography>
 
           <Button

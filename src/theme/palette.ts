@@ -2,60 +2,60 @@ export const palette = {
   light: {
     palette: {
       primary: {
-        main: "#3A2B24", // Deep warm brown (headings, text, logo)
+        main: "#6B4F3F",
       },
       secondary: {
-        main: "#EFD4C8", // Soft peach (buttons, accents)
+        main: "#F3CFC6",
       },
       success: {
-        main: "#8A9A86", // Muted sage green (complementary pastel)
+        main: "#A8C3A0",
       },
       warning: {
-        main: "#D4B58A", // Muted warm gold/sand
+        main: "#E8C99B",
       },
       info: {
-        main: "#B3C0C8", // Soft pastel blue-grey
+        main: "#C7D8E2",
       },
       background: {
-        default: "#F5EBE6", // Warm pinkish-beige (outer background)
-        paper: "#FFFCFA", // Off-white/cream (product cards, main section)
+        default: "#FFF6F2",
+        paper: "#FFFCF9",
       },
       text: {
-        primary: "#3A2B24", // Deep warm brown
-        secondary: "#82736C", // Muted taupe
+        primary: "#4A352B",
+        secondary: "#8C7A72",
       },
       action: {
-        hover: "#E2C4B5", // Slightly darker peach for button hovers
+        hover: "#EFD8CF",
       },
     },
   },
   dark: {
     palette: {
       primary: {
-        main: "#EFD4C8", // Soft peach for high contrast in dark mode
+        main: "#F3CFC6",
       },
       secondary: {
-        main: "#C49A88", // Deeper dusty rose/peach
+        main: "#DDAA9A",
       },
       success: {
-        main: "#9EB09A", // Lighter sage
+        main: "#B8D0B1",
       },
       warning: {
-        main: "#E5CAA4", // Lighter sand
+        main: "#EBD0A8",
       },
       info: {
-        main: "#CBD5DA", // Lighter blue-grey
+        main: "#D5E2E8",
       },
       background: {
-        default: "#2A211D", // Dark warm brown/charcoal
-        paper: "#3A2B24", // Deep warm brown for cards
+        default: "#332721",
+        paper: "#45352D",
       },
       text: {
-        primary: "#F5EBE6", // Warm pinkish-beige
-        secondary: "#BBAAA3", // Light taupe
+        primary: "#FFF6F2",
+        secondary: "#D1BDB5",
       },
       action: {
-        hover: "#4A3B34", // Slightly lighter brown for dark mode hovers
+        hover: "#58463D",
       },
     },
   },
