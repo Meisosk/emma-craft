@@ -1,0 +1,27 @@
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { AuthProvider } from "./contexts/AuthContext";
+import { ProtectedRoute } from "./components/ProtectedRoute";
+import SignIn from "./pages/SignIn";
+import Admin from "./pages/Admin";
+import WelcomePage from "./pages/WelcomePage";
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/signin" element={<SignIn />} />
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute>
+                <Admin />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/" element={<WelcomePage />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}
