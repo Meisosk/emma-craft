@@ -3,6 +3,7 @@ import Footer from "../components/Footer";
 import { useTrackPageView } from "../hooks/useTrackPageView";
 import { useTrackEvent } from "../hooks/useTrackEvent";
 import PermissionBanner from "../components/PermissionBanner";
+import HeroBanner from "../components/HeroBanner";
 
 function WelcomePage() {
   useTrackPageView("/");
@@ -11,6 +12,7 @@ function WelcomePage() {
   return (
     <Box>
       <PermissionBanner />
+      <HeroBanner />
       <Box
         sx={{
           backgroundColor: "background.default",
