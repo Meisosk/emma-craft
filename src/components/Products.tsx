@@ -8,7 +8,7 @@ import ProductCard from "./ProductCard";
 import ProductForm from "./ProductForm";
 
 export function Products() {
-  const { products, loading, error, add } = useProducts();
+  const { products, loading, error, add, edit, remove } = useProducts();
   const { effectiveUser } = useAuth();
   const isAdmin = !!effectiveUser;
 
@@ -24,7 +24,14 @@ export function Products() {
     <ItemGrid<Product>
       items={products}
       getItemKey={(product) => product.id}
-      renderItem={(product) => <ProductCard product={product} />}
+      renderItem={(product) => (
+        <ProductCard
+          product={product}
+          existingTags={existingTags}
+          onEdit={edit}
+          onDelete={remove}
+        />
+      )}
       {...(isAdmin && {
         onAddNewItem: async (payload: Record<string, unknown>) => {
           await add(payload as Omit<Product, "id" | "createdAt" | "updatedAt">);
