@@ -14,7 +14,7 @@ import { Product } from "../types";
 export type ProductFormValues = {
   name: string;
   description: string;
-  price: number;
+  price: number | undefined;
   stock: number;
   tags: string[];
   image: ImageFieldValue | null;
@@ -34,8 +34,8 @@ type ProductFormProps = {
 const emptyValues: ProductFormValues = {
   name: "",
   description: "",
-  price: 0,
-  stock: 0,
+  price: undefined,
+  stock: 1,
   tags: [],
   image: null,
   isActive: true,
@@ -69,9 +69,10 @@ export function ProductForm({
     const next: Partial<Record<keyof ProductFormValues, string>> = {};
 
     if (!values.name.trim()) next.name = "Name is required.";
-    if (values.price <= 0) next.price = "Price must be greater than 0.";
+    if (values.price === undefined || values.price < 0) {
+      next.price = "Valid price is required.";
+    }
     if (values.stock < 0) next.stock = "Stock cannot be negative.";
-    if (!values.image) next.image = "Product image is required.";
 
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -85,7 +86,7 @@ export function ProductForm({
       const payload: ProductPayload = {
         name: values.name,
         description: values.description || undefined,
-        price: values.price,
+        price: values.price ?? 0,
         stock: values.stock,
         tags: values.tags,
         image: values.image?.base64,
@@ -99,7 +100,7 @@ export function ProductForm({
   };
 
   return (
-    <Box component="div" sx={{ maxWidth: 480 }}>
+    <Box>
       <Stack spacing={2}>
         <TextField
           label="Product name"
@@ -108,6 +109,7 @@ export function ProductForm({
           error={Boolean(errors.name)}
           helperText={errors.name}
           disabled={submitting}
+          required
         />
 
         <TextField
@@ -146,11 +148,12 @@ export function ProductForm({
           <TextField
             label="Price"
             price
-            value={values.price}
+            value={values?.price}
             onChange={(price) => setField("price", price)}
             error={Boolean(errors.price)}
             helperText={errors.price}
             disabled={submitting}
+            required
           />
 
           <TextField
@@ -162,6 +165,7 @@ export function ProductForm({
             helperText={errors.stock}
             disabled={submitting}
             slotProps={{ htmlInput: { min: 0, step: "1" } }}
+            required
           />
         </Stack>
 
