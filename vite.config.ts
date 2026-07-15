@@ -7,4 +7,13 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ["sosk-ui-lib"],
   },
+  resolve: {
+    dedupe: [
+      "react",
+      "react-dom",
+      "@emotion/react",
+      "@emotion/styled",
+      "@mui/material",
+    ],
+  },
 });

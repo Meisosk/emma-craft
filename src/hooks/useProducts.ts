@@ -12,11 +12,11 @@ export function useProducts() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  const fetchProducts = useCallback(async () => {
     try {
       const data = await getProducts();
       setProducts(data as Product[]);
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load products");
     } finally {
@@ -25,8 +25,13 @@ export function useProducts() {
   }, []);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    fetchProducts();
+  }, [fetchProducts]);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    await fetchProducts();
+  }, [fetchProducts]);
 
   const add = async (
     product: Omit<Product, "id" | "createdAt" | "updatedAt">
