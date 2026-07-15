@@ -1,7 +1,10 @@
-import { Box, Button, Typography } from "@mui/material";
+import { Box, Button } from "@mui/material";
 import Footer from "../components/Footer";
 import { useTrackPageView } from "../hooks/useTrackPageView";
 import { useTrackEvent } from "../hooks/useTrackEvent";
+import PermissionBanner from "../components/PermissionBanner";
+import HeroBanner from "../components/HeroBanner";
+import { Products } from "../components/Products";
 
 function WelcomePage() {
   useTrackPageView("/");
@@ -9,29 +12,16 @@ function WelcomePage() {
 
   return (
     <Box>
-      <Box
-        sx={{
-          backgroundColor: "background.default",
-          minHeight: "calc(100vh - 25px)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Box sx={{ display: "flex", flexDirection: "column" }}>
-          <Typography variant="h4" sx={{ color: "primary.main" }}>
-            Welcome to Emma Craft!
-          </Typography>
+      <PermissionBanner />
+      <HeroBanner />
+      <Products />
 
-          <Button
-            onClick={() =>
-              trackEvent("cta_click", "/", { label: "Get Started" })
-            }
-          >
-            Get Started
-          </Button>
-        </Box>
-      </Box>
+      <Button
+        onClick={() => trackEvent("cta_click", "/", { label: "Get Started" })}
+      >
+        Get Started
+      </Button>
+
       <Footer />
     </Box>
   );

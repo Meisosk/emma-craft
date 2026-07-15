@@ -1,0 +1,211 @@
+import { useState } from "react";
+import {
+  Box,
+  Stack,
+  Button,
+  Autocomplete,
+  Chip,
+  FormControlLabel,
+  Switch,
+} from "@mui/material";
+import { ImageField, ImageFieldValue, TextField } from "sosk-ui-lib";
+import { Product } from "../types";
+
+export type ProductFormValues = {
+  name: string;
+  description: string;
+  price: number;
+  stock: number;
+  tags: string[];
+  image: ImageFieldValue | null;
+  isActive: boolean;
+};
+
+export type ProductPayload = Omit<Product, "id" | "createdAt" | "updatedAt">;
+
+type ProductFormProps = {
+  initialValues?: Partial<ProductFormValues>;
+  existingTags?: string[];
+  onSubmit: (payload: ProductPayload) => Promise<void> | void;
+  onCancel?: () => void;
+  submitLabel?: string;
+};
+
+const emptyValues: ProductFormValues = {
+  name: "",
+  description: "",
+  price: 0,
+  stock: 0,
+  tags: [],
+  image: null,
+  isActive: true,
+};
+
+export function ProductForm({
+  initialValues,
+  existingTags = [],
+  onSubmit,
+  onCancel,
+  submitLabel = "Save product",
+}: ProductFormProps) {
+  const [values, setValues] = useState<ProductFormValues>({
+    ...emptyValues,
+    ...initialValues,
+  });
+  const [errors, setErrors] = useState<
+    Partial<Record<keyof ProductFormValues, string>>
+  >({});
+  const [submitting, setSubmitting] = useState(false);
+
+  const setField = <K extends keyof ProductFormValues>(
+    key: K,
+    value: ProductFormValues[K]
+  ) => {
+    setValues((prev) => ({ ...prev, [key]: value }));
+    setErrors((prev) => ({ ...prev, [key]: undefined }));
+  };
+
+  const validate = (): boolean => {
+    const next: Partial<Record<keyof ProductFormValues, string>> = {};
+
+    if (!values.name.trim()) next.name = "Name is required.";
+    if (values.price <= 0) next.price = "Price must be greater than 0.";
+    if (values.stock < 0) next.stock = "Stock cannot be negative.";
+    if (!values.image) next.image = "Product image is required.";
+
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  };
+
+  const handleSubmit = async () => {
+    if (!validate()) return;
+
+    setSubmitting(true);
+    try {
+      const payload: ProductPayload = {
+        name: values.name,
+        description: values.description || undefined,
+        price: values.price,
+        stock: values.stock,
+        tags: values.tags,
+        image: values.image?.base64,
+        isActive: values.isActive,
+        saleCount: 0,
+      };
+      await onSubmit(payload);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Box component="div" sx={{ maxWidth: 480 }}>
+      <Stack spacing={2}>
+        <TextField
+          label="Product name"
+          value={values.name}
+          onChange={(e) => setField("name", e.target.value)}
+          error={Boolean(errors.name)}
+          helperText={errors.name}
+          disabled={submitting}
+        />
+
+        <TextField
+          label="Description"
+          value={values.description}
+          onChange={(e) => setField("description", e.target.value)}
+          multiline
+          minRows={3}
+          disabled={submitting}
+        />
+
+        <Autocomplete
+          multiple
+          freeSolo
+          options={existingTags}
+          value={values.tags}
+          onChange={(_, newTags) => setField("tags", newTags)}
+          disabled={submitting}
+          renderValue={(tagValue, getItemProps) =>
+            tagValue.map((tag, index) => {
+              const { key, ...itemProps } = getItemProps({ index });
+              return <Chip key={key} label={tag} size="small" {...itemProps} />;
+            })
+          }
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              label="Tags"
+              placeholder="Type and press enter"
+              disabled={submitting}
+            />
+          )}
+        />
+
+        <Stack direction="row" spacing={2}>
+          <TextField
+            label="Price"
+            price
+            value={values.price}
+            onChange={(price) => setField("price", price)}
+            error={Boolean(errors.price)}
+            helperText={errors.price}
+            disabled={submitting}
+          />
+
+          <TextField
+            label="Stock"
+            type="number"
+            value={values.stock}
+            onChange={(e) => setField("stock", Number(e.target.value))}
+            error={Boolean(errors.stock)}
+            helperText={errors.stock}
+            disabled={submitting}
+            slotProps={{ htmlInput: { min: 0, step: "1" } }}
+          />
+        </Stack>
+
+        <ImageField
+          label="Product image"
+          value={values.image}
+          onChange={(img) => setField("image", img)}
+          error={Boolean(errors.image)}
+          helperText={errors.image}
+          disabled={submitting}
+        />
+
+        <FormControlLabel
+          control={
+            <Switch
+              checked={values.isActive}
+              onChange={(e) => setField("isActive", e.target.checked)}
+              disabled={submitting}
+            />
+          }
+          label="Active (visible in store)"
+        />
+
+        <Stack
+          direction="row"
+          spacing={2}
+          sx={{ justifyContent: "flex-end", pt: 1 }}
+        >
+          {onCancel && (
+            <Button onClick={onCancel} disabled={submitting} color="inherit">
+              Cancel
+            </Button>
+          )}
+          <Button
+            onClick={handleSubmit}
+            disabled={submitting}
+            variant="contained"
+          >
+            {submitLabel}
+          </Button>
+        </Stack>
+      </Stack>
+    </Box>
+  );
+}
+
+export default ProductForm;

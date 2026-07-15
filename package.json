@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:all": "concurrently \"npm run dev\" \"npm run server\"",
+    "dev:all": "npm run relink:ui && concurrently -n ui,app -c blue,green \"cd ../sosk-ui-lib && npm run dev:watch\" \"vite\"",
+    "relink:ui": "cd ../sosk-ui-lib && npm run build && npm link && cd ../emma-craft && npm link sosk-ui-lib && rm -rf node_modules/.vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
@@ -24,7 +25,8 @@
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-router-dom": "^7.18.1",
-    "recharts": "^3.9.2"
+    "recharts": "^3.9.2",
+    "sosk-ui-lib": "^0.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -34,8 +36,10 @@
     "eslint": "^10.6.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.3",
+    "eslint-plugin-unused-imports": "^4.4.1",
     "globals": "^17.7.0",
     "typescript": "^6.0.3",
+    "typescript-eslint": "^8.63.0",
     "vite": "^8.1.1"
   }
 }
