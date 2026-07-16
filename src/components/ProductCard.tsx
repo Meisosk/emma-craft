@@ -3,6 +3,7 @@ import { MediaCard, ImageFieldValue } from "sosk-ui-lib";
 import { useAuth } from "../contexts/AuthContext";
 import { Product } from "../types";
 import ProductForm from "./ProductForm";
+import { useTrackEvent } from "../hooks/useTrackEvent";
 
 interface ProductCardProps {
   product: Product;
@@ -18,6 +19,7 @@ export default function ProductCard({
   onDelete,
 }: ProductCardProps) {
   const { effectiveUser } = useAuth();
+  const trackEvent = useTrackEvent();
   const isAdmin = !!effectiveUser;
 
   function stringToImageFieldValue(
@@ -39,6 +41,12 @@ export default function ProductCard({
       title={product.name}
       description={product.description}
       highlight={`$${product.price.toFixed(2)}`}
+      onClick={() =>
+        trackEvent("Total product clicks", "/products", {
+          label: `${product.name} clicked`,
+          productId: product.id,
+        })
+      }
       footer={
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
           {product.tags.map((tag) => (
