@@ -1,8 +1,37 @@
 import { Chip, Stack } from "@mui/material";
-import { MediaCard } from "sosk-ui-lib";
+import { MediaCard, ImageFieldValue } from "sosk-ui-lib";
+import { useAuth } from "../contexts/AuthContext";
 import { Product } from "../types";
+import ProductForm from "./ProductForm";
 
-export default function ProductCard({ product }: { product: Product }) {
+interface ProductCardProps {
+  product: Product;
+  existingTags: string[];
+  onEdit: (id: string, updates: Partial<Product>) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
+}
+
+export default function ProductCard({
+  product,
+  existingTags,
+  onEdit,
+  onDelete,
+}: ProductCardProps) {
+  const { effectiveUser } = useAuth();
+  const isAdmin = !!effectiveUser;
+
+  function stringToImageFieldValue(
+    image: string | undefined
+  ): ImageFieldValue | null {
+    if (!image) return null;
+    const match = image.match(/^data:(.+);base64,(.+)$/);
+    const base64 = match ? match[2] : image;
+    const fileType = match ? match[1] : "image/jpeg";
+    const padding = (base64.match(/=*$/) ?? [""])[0].length;
+    const fileSize = Math.floor((base64.length * 3) / 4) - padding;
+    return { base64: image, fileName: "product-image", fileType, fileSize };
+  }
+
   return (
     <MediaCard
       image={product.image}
@@ -23,6 +52,42 @@ export default function ProductCard({ product }: { product: Product }) {
           ))}
         </Stack>
       }
+      {...(isAdmin && {
+        onEdit: async (payload: Record<string, unknown>) => {
+          await onEdit(
+            product.id,
+            payload as Partial<Omit<Product, "id" | "createdAt" | "updatedAt">>
+          );
+        },
+        editForm: ({
+          onSubmit,
+          onCancel,
+        }: {
+          onSubmit: (payload: Record<string, unknown>) => void | Promise<void>;
+          onCancel: () => void;
+        }) => (
+          <ProductForm
+            existingTags={existingTags}
+            initialValues={{
+              ...product,
+              image: stringToImageFieldValue(product.image),
+            }}
+            onSubmit={onSubmit}
+            onCancel={onCancel}
+          />
+        ),
+        editLabel: "Edit Product",
+        onDelete: async () => {
+          await onDelete(product.id);
+        },
+        deleteLabel: "Delete Product",
+        deleteConfirmMessage: (
+          <>
+            Are you sure you want to delete <strong>{product.name}</strong>?
+            This action cannot be undone.
+          </>
+        ),
+      })}
     />
   );
 }
