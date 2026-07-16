@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { CircularProgress, Alert } from "@mui/material";
+import { Alert } from "@mui/material";
 import { useProducts } from "../hooks/useProducts";
 import { useAuth } from "../contexts/AuthContext";
 import { ItemGrid } from "sosk-ui-lib";
@@ -17,12 +17,12 @@ export function Products() {
     [products]
   );
 
-  if (loading) return <CircularProgress />;
   if (error) return <Alert severity="error">{error}</Alert>;
 
   return (
     <ItemGrid<Product>
       items={products}
+      loading={loading}
       getItemKey={(product) => product.id}
       renderItem={(product) => (
         <ProductCard
