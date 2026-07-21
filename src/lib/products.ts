@@ -1,13 +1,43 @@
 import { Product } from "../types";
 import { supabase } from "./supabase";
 
+interface ProductRow {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  tags: string[];
+  image: string | null;
+  sale_count: number;
+  stock: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapRowToProduct(row: ProductRow): Product {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    price: row.price,
+    tags: row.tags,
+    image: row.image ?? undefined,
+    saleCount: row.sale_count,
+    stock: row.stock,
+    isActive: row.is_active,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 export async function getProducts() {
   const { data, error } = await supabase
     .from("products")
     .select("*")
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return data;
+  return (data as ProductRow[]).map(mapRowToProduct);
 }
 
 export async function getProduct(id: string) {
@@ -17,7 +47,7 @@ export async function getProduct(id: string) {
     .eq("id", id)
     .single();
   if (error) throw error;
-  return data;
+  return mapRowToProduct(data as ProductRow);
 }
 
 export async function createProduct(
@@ -38,7 +68,7 @@ export async function createProduct(
     .select()
     .single();
   if (error) throw error;
-  return data;
+  return mapRowToProduct(data as ProductRow);
 }
 
 export async function updateProduct(id: string, updates: Partial<Product>) {
@@ -63,8 +93,9 @@ export async function updateProduct(id: string, updates: Partial<Product>) {
     .select()
     .single();
   if (error) throw error;
-  return data;
+  return mapRowToProduct(data as ProductRow);
 }
+
 export async function deleteProduct(id: string) {
   const { error } = await supabase.from("products").delete().eq("id", id);
   if (error) throw error;

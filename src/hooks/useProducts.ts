@@ -15,7 +15,7 @@ export function useProducts() {
   const fetchProducts = useCallback(async () => {
     try {
       const data = await getProducts();
-      setProducts(data as Product[]);
+      setProducts(data);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load products");
@@ -25,6 +25,7 @@ export function useProducts() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchProducts();
   }, [fetchProducts]);
 
