@@ -6,6 +6,13 @@ export default defineConfig({
   plugins: [react()],
   optimizeDeps: {
     exclude: ["sosk-ui-lib"],
+    include: [
+      "react-dom/client",
+      "@mui/material/styles",
+      "recharts",
+      "@emotion/styled",
+      "@emotion/react",
+    ],
   },
   resolve: {
     dedupe: [
