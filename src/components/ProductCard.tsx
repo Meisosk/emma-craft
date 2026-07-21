@@ -1,6 +1,6 @@
 import { Chip, Stack } from "@mui/material";
 import { MediaCard, ImageFieldValue } from "sosk-ui-lib";
-import { useAuth } from "../contexts/AuthContext";
+import { useAuth } from "../hooks/useAuth";
 import { Product } from "../types";
 import ProductForm from "./ProductForm";
 import { useTrackEvent } from "../hooks/useTrackEvent";

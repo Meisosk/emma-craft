@@ -30,7 +30,7 @@ import {
   Legend,
 } from "recharts";
 import { supabase } from "../lib/supabase";
-import { useAuth } from "../contexts/AuthContext";
+import { useAuth } from "../hooks/useAuth";
 import { groupViewsByDay } from "../lib/analytics";
 import { useNavigate } from "react-router-dom";
 

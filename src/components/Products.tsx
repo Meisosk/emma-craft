@@ -1,17 +1,33 @@
 import { useMemo } from "react";
 import { Alert } from "@mui/material";
 import { useProducts } from "../hooks/useProducts";
-import { useAuth } from "../contexts/AuthContext";
+import { useAuth } from "../hooks/useAuth";
 import { ItemGrid } from "sosk-ui-lib";
 import { Product } from "../types";
 import ProductCard from "./ProductCard";
 import ProductForm from "./ProductForm";
 
-export function Products() {
-  const { products, loading, error, add, edit, remove } = useProducts();
-  const { effectiveUser } = useAuth();
-  const isAdmin = !!effectiveUser;
+export interface ProductsViewProps {
+  products: Product[];
+  loading: boolean;
+  error: string | null;
+  isAdmin: boolean;
+  add: (
+    payload: Omit<Product, "id" | "createdAt" | "updatedAt">
+  ) => Promise<void>;
+  edit: (id: string, updates: Partial<Product>) => Promise<void>;
+  remove: (id: string) => Promise<void>;
+}
 
+export function ProductsView({
+  products,
+  loading,
+  error,
+  isAdmin,
+  add,
+  edit,
+  remove,
+}: ProductsViewProps) {
   const existingTags = useMemo(
     () => Array.from(new Set(products.flatMap((p) => p.tags))).sort(),
     [products]
@@ -51,6 +67,23 @@ export function Products() {
         ),
       })}
       addNewItemLabel="Add New Product"
+    />
+  );
+}
+
+export function Products() {
+  const { products, loading, error, add, edit, remove } = useProducts();
+  const { effectiveUser } = useAuth();
+
+  return (
+    <ProductsView
+      products={products}
+      loading={loading}
+      error={error}
+      isAdmin={!!effectiveUser}
+      add={add}
+      edit={edit}
+      remove={remove}
     />
   );
 }
