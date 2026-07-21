@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { AuthContext } from "../../contexts/AuthContext";
 import type { AuthContextValue } from "../../contexts/AuthContext";
@@ -54,21 +55,50 @@ function renderProductsView(props: ComponentProps<typeof ProductsView>) {
   );
 }
 
-const product: Product = {
+function mockProduct(overrides: Partial<Product> = {}): Product {
+  return {
+    id: "1",
+    name: "Widget",
+    description: "A widget",
+    price: 9.99,
+    stock: 5,
+    tags: ["new"],
+    image: undefined,
+    isActive: true,
+    saleCount: 0,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
+const product = mockProduct();
+
+const productA = mockProduct({
   id: "1",
-  name: "Widget",
-  description: "A widget",
-  price: 9.99,
-  stock: 5,
-  tags: ["new"],
-  image: undefined,
-  isActive: true,
-  saleCount: 0,
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-};
+  name: "Banana Cream",
+  price: 5,
+  createdAt: "2023-01-01T00:00:00.000Z",
+});
+const productB = mockProduct({
+  id: "2",
+  name: "Apple Pie",
+  price: 15,
+  createdAt: "2024-06-01T00:00:00.000Z",
+});
+const productC = mockProduct({
+  id: "3",
+  name: "Cherry Tart",
+  price: 10,
+  createdAt: "2022-03-01T00:00:00.000Z",
+});
 
 const noop = vi.fn().mockResolvedValue(undefined);
+
+function orderOf(container: HTMLElement, names: string[]) {
+  const text = container.textContent ?? "";
+  return names.map((name) => text.indexOf(name));
+}
 
 describe("ProductsView", () => {
   it("shows an error alert when loading fails", () => {
@@ -111,5 +141,113 @@ describe("ProductsView", () => {
     });
 
     expect(screen.getByText("Add New Product")).toBeInTheDocument();
+  });
+
+  describe("sorting", () => {
+    it("defaults to name ascending", () => {
+      const { container } = renderProductsView({
+        products: [productA, productB, productC],
+        loading: false,
+        error: null,
+        isAdmin: false,
+        add: noop,
+        edit: noop,
+        remove: noop,
+      });
+
+      const [apple, banana, cherry] = orderOf(container, [
+        "Apple Pie",
+        "Banana Cream",
+        "Cherry Tart",
+      ]);
+
+      expect(apple).toBeGreaterThan(-1);
+      expect(apple).toBeLessThan(banana);
+      expect(banana).toBeLessThan(cherry);
+    });
+
+    it("re-sorts by name descending when selected", async () => {
+      const user = userEvent.setup();
+      const { container } = renderProductsView({
+        products: [productA, productB, productC],
+        loading: false,
+        error: null,
+        isAdmin: false,
+        add: noop,
+        edit: noop,
+        remove: noop,
+      });
+
+      await user.click(screen.getByRole("combobox", { name: /sort by/i }));
+      await user.click(
+        await screen.findByRole("option", { name: "Name (Z-A)" })
+      );
+
+      const [cherry, banana, apple] = orderOf(container, [
+        "Cherry Tart",
+        "Banana Cream",
+        "Apple Pie",
+      ]);
+
+      expect(cherry).toBeGreaterThan(-1);
+      expect(cherry).toBeLessThan(banana);
+      expect(banana).toBeLessThan(apple);
+    });
+
+    it("re-sorts by price low to high when selected", async () => {
+      const user = userEvent.setup();
+      const { container } = renderProductsView({
+        products: [productA, productB, productC],
+        loading: false,
+        error: null,
+        isAdmin: false,
+        add: noop,
+        edit: noop,
+        remove: noop,
+      });
+
+      await user.click(screen.getByRole("combobox", { name: /sort by/i }));
+      await user.click(
+        await screen.findByRole("option", { name: "Price (Low to High)" })
+      );
+
+      const [banana, cherry, apple] = orderOf(container, [
+        "Banana Cream", // price 5
+        "Cherry Tart", // price 10
+        "Apple Pie", // price 15
+      ]);
+
+      expect(banana).toBeGreaterThan(-1);
+      expect(banana).toBeLessThan(cherry);
+      expect(cherry).toBeLessThan(apple);
+    });
+
+    it("re-sorts by date added, newest first, when selected", async () => {
+      const user = userEvent.setup();
+      const { container } = renderProductsView({
+        products: [productA, productB, productC],
+        loading: false,
+        error: null,
+        isAdmin: false,
+        add: noop,
+        edit: noop,
+        remove: noop,
+      });
+
+      await user.click(screen.getByRole("combobox", { name: /sort by/i }));
+      await user.click(
+        await screen.findByRole("option", { name: "Date Added (Newest)" })
+      );
+
+      const [apple, banana, cherry] = orderOf(container, [
+        "Apple Pie", // 2024
+        "Banana Cream", // 2023
+        "Cherry Tart", // 2022
+      ]);
+
+      expect(apple).toBeGreaterThan(-1);
+      expect(apple).toBeLessThan(banana);
+      expect(banana).toBeLessThan(cherry);
+    });
   });
 });
