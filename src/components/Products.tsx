@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Alert, Box } from "@mui/material";
-import SortIcon from "@mui/icons-material/Sort";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import { ItemGrid, Autocomplete } from "sosk-ui-lib";
 import { useProducts } from "../hooks/useProducts";
 import { useAuth } from "../hooks/useAuth";
@@ -93,56 +93,55 @@ export function ProductsView({
   if (error) return <Alert severity="error">{error}</Alert>;
 
   return (
-    <>
-      <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 3 }}>
-        <Autocomplete<SortOptionItem>
-          label="Sort by"
-          icon={<SortIcon fontSize="small" />}
-          options={SORT_OPTIONS}
-          value={selectedSort}
-          onChange={(newValue) => setSortBy(newValue.value)}
-          getOptionLabel={(option) => option.label}
-          isOptionEqualToValue={(option, value) => option.value === value.value}
-        />
-      </Box>
-
-      <ItemGrid<Product>
-        items={sortedProducts}
-        loading={loading}
-        getItemKey={(product) => product.id}
-        renderItem={(product) => (
-          <ProductCard
-            product={product}
-            existingTags={existingTags}
-            onEdit={edit}
-            onDelete={remove}
+    <ItemGrid<Product>
+      items={sortedProducts}
+      loading={loading}
+      getItemKey={(product) => product.id}
+      header={
+        <Box sx={{ display: "flex", justifyContent: "flex-start" }}>
+          <Autocomplete<SortOptionItem>
+            label="Sort by"
+            variant="minimal"
+            size="small"
+            popupIcon={<KeyboardArrowDownIcon fontSize="small" />}
+            options={SORT_OPTIONS}
+            value={selectedSort}
+            onChange={(newValue) => setSortBy(newValue.value)}
+            getOptionLabel={(option) => option.label}
+            isOptionEqualToValue={(option, value) =>
+              option.value === value.value
+            }
           />
-        )}
-        {...(isAdmin && {
-          onAddNewItem: async (payload: Record<string, unknown>) => {
-            await add(
-              payload as Omit<Product, "id" | "createdAt" | "updatedAt">
-            );
-          },
-          addNewItemForm: ({
-            onSubmit,
-            onCancel,
-          }: {
-            onSubmit: (
-              payload: Record<string, unknown>
-            ) => void | Promise<void>;
-            onCancel: () => void;
-          }) => (
-            <ProductForm
-              existingTags={existingTags}
-              onSubmit={onSubmit}
-              onCancel={onCancel}
-            />
-          ),
-        })}
-        addNewItemLabel="Add New Product"
-      />
-    </>
+        </Box>
+      }
+      renderItem={(product) => (
+        <ProductCard
+          product={product}
+          existingTags={existingTags}
+          onEdit={edit}
+          onDelete={remove}
+        />
+      )}
+      {...(isAdmin && {
+        onAddNewItem: async (payload: Record<string, unknown>) => {
+          await add(payload as Omit<Product, "id" | "createdAt" | "updatedAt">);
+        },
+        addNewItemForm: ({
+          onSubmit,
+          onCancel,
+        }: {
+          onSubmit: (payload: Record<string, unknown>) => void | Promise<void>;
+          onCancel: () => void;
+        }) => (
+          <ProductForm
+            existingTags={existingTags}
+            onSubmit={onSubmit}
+            onCancel={onCancel}
+          />
+        ),
+      })}
+      addNewItemLabel="Add New Product"
+    />
   );
 }
 
