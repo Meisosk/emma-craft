@@ -5,6 +5,7 @@ import PermissionBanner from "../components/PermissionBanner";
 import { HeroBanner } from "sosk-ui-lib";
 import bowlImage from "../assets/hero bowl.jpg";
 import { Products } from "../components/Products";
+import ContactSection from "../components/ContactForm";
 
 function WelcomePage() {
   useTrackPageView("/");
@@ -19,6 +20,7 @@ function WelcomePage() {
         imageAlt="Personalized gift bowl"
       />
       <Products />
+      <ContactSection />
       <Footer />
     </Box>
   );
