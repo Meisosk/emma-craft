@@ -6,25 +6,46 @@ import {
   deleteProduct,
 } from "../lib/products";
 import { Product } from "../types";
+import { DB_ERROR } from "../lib/dbError";
+
+// Lives outside the hook so it survives the products page unmounting
+// (e.g. visiting a product and coming back). Cleared on a full page reload.
+let productsCache: Product[] | null = null;
 
 export function useProducts() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [products, setProductsState] = useState<Product[]>(
+    productsCache ?? []
+  );
+  const [loading, setLoading] = useState(!productsCache);
   const [error, setError] = useState<string | null>(null);
+
+  // Keep the cache in step with every change to the list.
+  const setProducts = useCallback(
+    (update: (prev: Product[]) => Product[]) => {
+      setProductsState((prev) => {
+        const next = update(prev);
+        productsCache = next;
+        return next;
+      });
+    },
+    []
+  );
 
   const fetchProducts = useCallback(async () => {
     try {
       const data = await getProducts();
-      setProducts(data);
+      setProducts(() => data);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load products");
+      console.error(err);
+      setError(DB_ERROR);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setProducts]);
 
   useEffect(() => {
+    if (productsCache) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchProducts();
   }, [fetchProducts]);
