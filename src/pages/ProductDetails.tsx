@@ -12,10 +12,14 @@ import {
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { useProduct } from "../hooks/useProduct";
 import HiddenChip from "../components/HiddenChip";
+import { useTrackPageView } from "../hooks/useTrackPageView";
 
 export default function ProductDetails() {
   const { id } = useParams<{ id: string }>();
   const { product, loading, error } = useProduct(id);
+  // One bucket for all product pages so the admin's per-page chart stays
+  // readable; which products get clicked is tracked by ProductCard.
+  useTrackPageView("/products");
 
   return (
     <Box sx={{ m: { xs: 3, lg: 8 } }}>

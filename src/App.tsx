@@ -6,14 +6,18 @@ import Admin from "./pages/Admin";
 import WelcomePage from "./pages/WelcomePage";
 import NotFound from "./pages/NotFound";
 import ProductPage from "./pages/ProductDetails";
+import Layout from "./components/Layout";
 
 export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          <Route element={<Layout />}>
+            <Route path="/" element={<WelcomePage />} />
+            <Route path="/products/:id" element={<ProductPage />} />
+          </Route>
           <Route path="/signin" element={<SignIn />} />
-          <Route path="/products/:id" element={<ProductPage />} />
           <Route
             path="/admin"
             element={
@@ -22,7 +26,6 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-          <Route path="/" element={<WelcomePage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
