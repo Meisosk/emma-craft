@@ -4,6 +4,7 @@ import { useAuth } from "../hooks/useAuth";
 import { Product } from "../types";
 import ProductForm from "./ProductForm";
 import { useTrackEvent } from "../hooks/useTrackEvent";
+import { useNavigate } from "react-router-dom";
 
 interface ProductCardProps {
   product: Product;
@@ -20,6 +21,8 @@ export default function ProductCard({
 }: ProductCardProps) {
   const { effectiveUser } = useAuth();
   const trackEvent = useTrackEvent();
+  const navigate = useNavigate();
+
   const isAdmin = !!effectiveUser;
 
   function stringToImageFieldValue(
@@ -41,12 +44,14 @@ export default function ProductCard({
       title={product.name}
       description={product.description}
       highlight={`$${product.price.toFixed(2)}`}
-      onClick={() =>
+      onClick={() => {
         trackEvent("Total product clicks", "/products", {
           label: `${product.name} clicked`,
           productId: product.id,
-        })
-      }
+        });
+        // Pass the loaded product along so the details page can skip refetching it.
+        navigate(`/products/${product.id}`, { state: { product } });
+      }}
       footer={
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
           {product.tags.map((tag) => (

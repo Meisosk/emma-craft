@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { AuthContext } from "../../contexts/AuthContext";
 import type { AuthContextValue } from "../../contexts/AuthContext";
 import type { Product } from "../../types";
@@ -49,9 +50,11 @@ function mockAuth(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
 
 function renderProductsView(props: ComponentProps<typeof ProductsView>) {
   return render(
-    <AuthContext.Provider value={mockAuth()}>
-      <ProductsView {...props} />
-    </AuthContext.Provider>
+    <MemoryRouter>
+      <AuthContext.Provider value={mockAuth()}>
+        <ProductsView {...props} />
+      </AuthContext.Provider>
+    </MemoryRouter>
   );
 }
 
