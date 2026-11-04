@@ -23,10 +23,6 @@ function PermissionBanner() {
   return session ? (
     <Box
       sx={{
-        position: "fixed",
-        top: 0,
-        width: "100%",
-        zIndex: (theme) => theme.zIndex.appBar,
         bgcolor: "background.paper",
         borderBottom: "1px solid",
         borderColor: "divider",
