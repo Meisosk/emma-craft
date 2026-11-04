@@ -11,6 +11,7 @@ import {
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { useProduct } from "../hooks/useProduct";
+import HiddenChip from "../components/HiddenChip";
 
 export default function ProductDetails() {
   const { id } = useParams<{ id: string }>();
@@ -86,13 +87,14 @@ export default function ProductDetails() {
               >
                 ${product.price.toFixed(2)}
               </Typography>
-              {product.tags.length > 0 && (
+              {(!product.isActive || product.tags.length > 0) && (
                 <Stack
                   direction="row"
                   spacing={1}
                   useFlexGap
                   sx={{ flexWrap: "wrap" }}
                 >
+                  {!product.isActive && <HiddenChip />}
                   {product.tags.map((tag) => (
                     <Chip
                       key={tag}

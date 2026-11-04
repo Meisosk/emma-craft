@@ -15,13 +15,16 @@ vi.mock("sosk-ui-lib", async (importOriginal) => {
     MediaCard: ({
       title,
       description,
+      footer,
     }: {
       title: React.ReactNode;
       description?: React.ReactNode;
+      footer?: React.ReactNode;
     }) => (
       <div>
         <div>{title}</div>
         {description}
+        {footer}
       </div>
     ),
     ImageField: () => <div />,
@@ -130,6 +133,23 @@ describe("ProductsView", () => {
     });
 
     expect(screen.getByText("Widget")).toBeInTheDocument();
+  });
+
+  it("marks hidden products and leaves active ones unmarked", () => {
+    renderProductsView({
+      products: [
+        mockProduct({ id: "1", name: "Shown Mug" }),
+        mockProduct({ id: "2", name: "Hidden Mug", isActive: false }),
+      ],
+      loading: false,
+      error: null,
+      isAdmin: true,
+      add: noop,
+      edit: noop,
+      remove: noop,
+    });
+
+    expect(screen.getAllByText("Hidden")).toHaveLength(1);
   });
 
   it("only shows Add New Product for admins", () => {

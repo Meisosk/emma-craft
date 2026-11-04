@@ -3,6 +3,7 @@ import { MediaCard, ImageFieldValue } from "sosk-ui-lib";
 import { useAuth } from "../hooks/useAuth";
 import { Product } from "../types";
 import ProductForm from "./ProductForm";
+import HiddenChip from "./HiddenChip";
 import { useTrackEvent } from "../hooks/useTrackEvent";
 import { useNavigate } from "react-router-dom";
 
@@ -54,6 +55,7 @@ export default function ProductCard({
       }}
       footer={
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
+          {!product.isActive && <HiddenChip />}
           {product.tags.map((tag) => (
             <Chip
               key={tag}
