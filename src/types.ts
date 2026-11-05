@@ -11,3 +11,11 @@ export type Product = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type ProductInput = Omit<
+  Product,
+  "id" | "createdAt" | "updatedAt" | "image"
+> & {
+  image?: string | null;
+  imageFile?: Blob;
+};

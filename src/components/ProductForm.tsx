@@ -9,7 +9,7 @@ import {
   Switch,
 } from "@mui/material";
 import { ImageField, ImageFieldValue, TextField } from "sosk-ui-lib";
-import { Product } from "../types";
+import { ProductInput } from "../types";
 
 export type ProductFormValues = {
   name: string;
@@ -21,7 +21,7 @@ export type ProductFormValues = {
   isActive: boolean;
 };
 
-export type ProductPayload = Omit<Product, "id" | "createdAt" | "updatedAt">;
+export type ProductPayload = ProductInput;
 
 type ProductFormProps = {
   initialValues?: Partial<ProductFormValues>;
@@ -89,7 +89,9 @@ export function ProductForm({
         price: values.price ?? 0,
         stock: values.stock,
         tags: values.tags,
-        image: values.image?.base64,
+        ...(values.image?.base64.startsWith("data:")
+          ? { imageFile: await (await fetch(values.image.base64)).blob() }
+          : { image: values.image?.base64 ?? null }),
         isActive: values.isActive,
         saleCount: 0,
       };

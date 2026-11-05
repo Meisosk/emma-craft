@@ -15,6 +15,7 @@ type TextFieldMockProps = {
 
 type ImageFieldMockProps = {
   label: string;
+  onChange: (value: unknown) => void;
 } & Record<string, unknown>;
 
 vi.mock("sosk-ui-lib", () => ({
@@ -55,8 +56,37 @@ vi.mock("sosk-ui-lib", () => ({
       {helperText && <span>{helperText}</span>}
     </div>
   ),
-  ImageField: ({ label }: ImageFieldMockProps) => <div>{label}</div>,
+  ImageField: ({ label, onChange }: ImageFieldMockProps) => (
+    <div>
+      {label}
+      <button
+        onClick={() =>
+          onChange({
+            base64: "data:image/jpeg;base64,cGhvdG8=",
+            fileName: "photo.jpg",
+            fileType: "image/jpeg",
+            fileSize: 5,
+          })
+        }
+      >
+        Pick photo
+      </button>
+      <button onClick={() => onChange(null)}>Remove photo</button>
+    </div>
+  ),
 }));
+
+const existingImage = {
+  base64: "https://example.supabase.co/storage/v1/object/public/b/old.jpg",
+  fileName: "old.jpg",
+  fileType: "image/jpeg",
+  fileSize: 0,
+};
+
+const fillRequired = async () => {
+  await userEvent.type(screen.getByLabelText("Product name"), "Widget");
+  await userEvent.type(screen.getByLabelText("Price"), "9.99");
+};
 
 describe("ProductForm", () => {
   it("blocks submit and shows errors when required fields are missing", async () => {
@@ -90,6 +120,56 @@ describe("ProductForm", () => {
         isActive: true,
       })
     );
+  });
+
+  it("hands over a newly picked photo for uploading", async () => {
+    const onSubmit = vi.fn();
+
+    render(<ProductForm onSubmit={onSubmit} />);
+    await fillRequired();
+    await userEvent.click(screen.getByRole("button", { name: "Pick photo" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save product" }));
+
+    const payload = onSubmit.mock.calls[0][0];
+    expect(payload).not.toHaveProperty("image");
+    expect(payload.imageFile).toBeInstanceOf(Blob);
+    expect(payload.imageFile.type).toBe("image/jpeg");
+    expect(await payload.imageFile.text()).toBe("photo");
+  });
+
+  it("keeps the existing photo link when the photo isn't changed", async () => {
+    const onSubmit = vi.fn();
+
+    render(
+      <ProductForm
+        onSubmit={onSubmit}
+        initialValues={{ name: "Widget", price: 9.99, image: existingImage }}
+      />
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Save product" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ image: existingImage.base64 })
+    );
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("imageFile");
+  });
+
+  it("sends null when the photo is removed", async () => {
+    const onSubmit = vi.fn();
+
+    render(
+      <ProductForm
+        onSubmit={onSubmit}
+        initialValues={{ name: "Widget", price: 9.99, image: existingImage }}
+      />
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save product" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ image: null })
+    );
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("imageFile");
   });
 
   it("calls onCancel", async () => {

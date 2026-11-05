@@ -4,7 +4,7 @@ import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import { ItemGrid, Autocomplete } from "sosk-ui-lib";
 import { useProducts } from "../hooks/useProducts";
 import { useAuth } from "../hooks/useAuth";
-import { Product } from "../types";
+import { Product, ProductInput } from "../types";
 import ProductCard from "./ProductCard";
 import ProductForm from "./ProductForm";
 
@@ -13,10 +13,8 @@ export interface ProductsViewProps {
   loading: boolean;
   error: string | null;
   isAdmin: boolean;
-  add: (
-    payload: Omit<Product, "id" | "createdAt" | "updatedAt">
-  ) => Promise<void>;
-  edit: (id: string, updates: Partial<Product>) => Promise<void>;
+  add: (payload: ProductInput) => Promise<void>;
+  edit: (id: string, updates: Partial<ProductInput>) => Promise<void>;
   remove: (id: string) => Promise<void>;
 }
 
@@ -124,7 +122,7 @@ export function ProductsView({
       )}
       {...(isAdmin && {
         onAddNewItem: async (payload: Record<string, unknown>) => {
-          await add(payload as Omit<Product, "id" | "createdAt" | "updatedAt">);
+          await add(payload as ProductInput);
         },
         addNewItemForm: ({
           onSubmit,

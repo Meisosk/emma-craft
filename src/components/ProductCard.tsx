@@ -1,7 +1,7 @@
 import { Chip, Stack } from "@mui/material";
 import { MediaCard, ImageFieldValue } from "sosk-ui-lib";
 import { useAuth } from "../hooks/useAuth";
-import { Product } from "../types";
+import { Product, ProductInput } from "../types";
 import ProductForm from "./ProductForm";
 import HiddenChip from "./HiddenChip";
 import { useTrackEvent } from "../hooks/useTrackEvent";
@@ -10,7 +10,7 @@ import { useNavigate } from "react-router-dom";
 interface ProductCardProps {
   product: Product;
   existingTags: string[];
-  onEdit: (id: string, updates: Partial<Product>) => Promise<void>;
+  onEdit: (id: string, updates: Partial<ProductInput>) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }
 
@@ -69,10 +69,7 @@ export default function ProductCard({
       }
       {...(isAdmin && {
         onEdit: async (payload: Record<string, unknown>) => {
-          await onEdit(
-            product.id,
-            payload as Partial<Omit<Product, "id" | "createdAt" | "updatedAt">>
-          );
+          await onEdit(product.id, payload as Partial<ProductInput>);
         },
         editForm: ({
           onSubmit,

@@ -1,4 +1,4 @@
-import { Product } from "../types";
+import { Product, ProductInput } from "../types";
 import { supabase } from "./supabase";
 
 interface ProductRow {
@@ -50,9 +50,9 @@ export async function getProduct(id: string) {
   return mapRowToProduct(data as ProductRow);
 }
 
-export async function createProduct(
-  product: Omit<Product, "id" | "createdAt" | "updatedAt">
-) {
+type ProductFields = Omit<ProductInput, "imageFile">;
+
+export async function createProduct(product: ProductFields) {
   const { data, error } = await supabase
     .from("products")
     .insert({
@@ -71,7 +71,10 @@ export async function createProduct(
   return mapRowToProduct(data as ProductRow);
 }
 
-export async function updateProduct(id: string, updates: Partial<Product>) {
+export async function updateProduct(
+  id: string,
+  updates: Partial<ProductFields>
+) {
   const dbUpdates: Record<string, unknown> = {
     updated_at: new Date().toISOString(),
   };
