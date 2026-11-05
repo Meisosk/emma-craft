@@ -5,8 +5,16 @@ import {
   updateProduct,
   deleteProduct,
 } from "../lib/products";
-import { Product } from "../types";
+import { uploadProductImage, deleteProductImage } from "../lib/productImages";
+import { Product, ProductInput } from "../types";
 import { DB_ERROR } from "../lib/dbError";
+
+async function withUploadedImage<T extends Partial<ProductInput>>(input: T) {
+  const { imageFile, ...fields } = input;
+  if (!imageFile) return { fields, uploaded: null };
+  const uploaded = await uploadProductImage(imageFile);
+  return { fields: { ...fields, image: uploaded }, uploaded };
+}
 
 // Lives outside the hook so it survives the products page unmounting
 // (e.g. visiting a product and coming back). Cleared on a full page reload.
@@ -55,23 +63,36 @@ export function useProducts() {
     await fetchProducts();
   }, [fetchProducts]);
 
-  const add = async (
-    product: Omit<Product, "id" | "createdAt" | "updatedAt">
-  ) => {
-    const created = await createProduct(product);
-    setProducts((prev) => [created as Product, ...prev]);
+  const add = async (product: ProductInput) => {
+    const { fields, uploaded } = await withUploadedImage(product);
+    try {
+      const created = await createProduct(fields);
+      setProducts((prev) => [created as Product, ...prev]);
+    } catch (err) {
+      await deleteProductImage(uploaded);
+      throw err;
+    }
   };
 
-  const edit = async (id: string, updates: Partial<Product>) => {
-    const updated = await updateProduct(id, updates);
-    setProducts((prev) =>
-      prev.map((p) => (p.id === id ? (updated as Product) : p))
-    );
+  const edit = async (id: string, updates: Partial<ProductInput>) => {
+    const previousImage = products.find((p) => p.id === id)?.image;
+    const { fields, uploaded } = await withUploadedImage(updates);
+    let updated: Product;
+    try {
+      updated = await updateProduct(id, fields);
+    } catch (err) {
+      await deleteProductImage(uploaded);
+      throw err;
+    }
+    setProducts((prev) => prev.map((p) => (p.id === id ? updated : p)));
+    if (previousImage !== updated.image) await deleteProductImage(previousImage);
   };
 
   const remove = async (id: string) => {
+    const image = products.find((p) => p.id === id)?.image;
     await deleteProduct(id);
     setProducts((prev) => prev.filter((p) => p.id !== id));
+    await deleteProductImage(image);
   };
 
   return { products, loading, error, refresh, add, edit, remove };
