@@ -28,7 +28,6 @@ vi.mock("sosk-ui-lib", async (importOriginal) => {
       </div>
     ),
     ImageField: () => <div />,
-    TextField: () => <input />,
   };
 });
 
@@ -166,6 +165,107 @@ describe("ProductsView", () => {
     expect(screen.getByText("Add New Product")).toBeInTheDocument();
   });
 
+  describe("search and tag filter", () => {
+    const candle = mockProduct({
+      id: "1",
+      name: "Lavender Candle",
+      description: "Hand-poured soy wax",
+      tags: ["candles"],
+    });
+    const blanket = mockProduct({
+      id: "2",
+      name: "Baby Blanket",
+      description: "Soft knitted cotton",
+      tags: ["gifts for kids"],
+    });
+    const bowl = mockProduct({
+      id: "3",
+      name: "Clay Bowl",
+      description: "Wheel-thrown, holds a candle",
+      tags: ["home"],
+    });
+
+    const renderShop = () =>
+      renderProductsView({
+        products: [candle, blanket, bowl],
+        loading: false,
+        error: null,
+        isAdmin: false,
+        add: noop,
+        edit: noop,
+        remove: noop,
+      });
+
+    it("filters by name and description as you type", async () => {
+      const user = userEvent.setup();
+      renderShop();
+
+      await user.type(screen.getByLabelText("Search products"), "CANDLE");
+
+      expect(screen.getByText("Lavender Candle")).toBeInTheDocument();
+      expect(screen.getByText("Clay Bowl")).toBeInTheDocument();
+      expect(screen.queryByText("Baby Blanket")).not.toBeInTheDocument();
+    });
+
+    it("narrows to products with a selected tag", async () => {
+      const user = userEvent.setup();
+      renderShop();
+
+      await user.click(screen.getByRole("button", { name: "Filter by tag" }));
+      await user.click(
+        screen.getByRole("menuitemcheckbox", { name: "gifts for kids" })
+      );
+
+      expect(screen.getByText("Baby Blanket")).toBeInTheDocument();
+      expect(screen.queryByText("Lavender Candle")).not.toBeInTheDocument();
+      expect(screen.queryByText("Clay Bowl")).not.toBeInTheDocument();
+    });
+
+    it("lets several tags be picked at once", async () => {
+      const user = userEvent.setup();
+      renderShop();
+
+      await user.click(screen.getByRole("button", { name: "Filter by tag" }));
+      await user.click(screen.getByRole("menuitemcheckbox", { name: "candles" }));
+      await user.click(screen.getByRole("menuitemcheckbox", { name: "home" }));
+
+      expect(
+        screen.getByRole("menuitemcheckbox", { name: "candles" })
+      ).toHaveAttribute("aria-checked", "true");
+      expect(screen.getByText("Lavender Candle")).toBeInTheDocument();
+      expect(screen.getByText("Clay Bowl")).toBeInTheDocument();
+      expect(screen.queryByText("Baby Blanket")).not.toBeInTheDocument();
+    });
+
+    it("combines search and tags", async () => {
+      const user = userEvent.setup();
+      renderShop();
+
+      await user.type(screen.getByLabelText("Search products"), "candle");
+      await user.click(screen.getByRole("button", { name: "Filter by tag" }));
+      await user.click(screen.getByRole("menuitemcheckbox", { name: "home" }));
+
+      expect(screen.getByText("Clay Bowl")).toBeInTheDocument();
+      expect(screen.queryByText("Lavender Candle")).not.toBeInTheDocument();
+    });
+
+    it("shows a message when nothing matches, and clears the filters", async () => {
+      const user = userEvent.setup();
+      renderShop();
+
+      await user.type(screen.getByLabelText("Search products"), "teapot");
+
+      expect(screen.getByText(/No products found/)).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Clear filters" }));
+
+      expect(screen.getByLabelText("Search products")).toHaveValue("");
+      expect(screen.getByText("Lavender Candle")).toBeInTheDocument();
+      expect(screen.getByText("Baby Blanket")).toBeInTheDocument();
+      expect(screen.getByText("Clay Bowl")).toBeInTheDocument();
+    });
+  });
+
   describe("sorting", () => {
     it("defaults to name ascending", () => {
       const { container } = renderProductsView({
@@ -201,9 +301,9 @@ describe("ProductsView", () => {
         remove: noop,
       });
 
-      await user.click(screen.getByRole("combobox", { name: /sort by/i }));
+      await user.click(screen.getByRole("button", { name: /^sort:/i }));
       await user.click(
-        await screen.findByRole("option", { name: "Name (Z-A)" })
+        await screen.findByRole("menuitem", { name: "Name (Z-A)" })
       );
 
       const [cherry, banana, apple] = orderOf(container, [
@@ -229,9 +329,9 @@ describe("ProductsView", () => {
         remove: noop,
       });
 
-      await user.click(screen.getByRole("combobox", { name: /sort by/i }));
+      await user.click(screen.getByRole("button", { name: /^sort:/i }));
       await user.click(
-        await screen.findByRole("option", { name: "Price (Low to High)" })
+        await screen.findByRole("menuitem", { name: "Price (Low to High)" })
       );
 
       const [banana, cherry, apple] = orderOf(container, [
@@ -257,9 +357,9 @@ describe("ProductsView", () => {
         remove: noop,
       });
 
-      await user.click(screen.getByRole("combobox", { name: /sort by/i }));
+      await user.click(screen.getByRole("button", { name: /^sort:/i }));
       await user.click(
-        await screen.findByRole("option", { name: "Date Added (Newest)" })
+        await screen.findByRole("menuitem", { name: "Date Added (Newest)" })
       );
 
       const [apple, banana, cherry] = orderOf(container, [
