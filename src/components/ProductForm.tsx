@@ -17,6 +17,7 @@ export type ProductFormValues = {
   price: number | undefined;
   stock: number;
   tags: string[];
+  size: string;
   image: ImageFieldValue | null;
   isActive: boolean;
 };
@@ -37,6 +38,7 @@ const emptyValues: ProductFormValues = {
   price: undefined,
   stock: 1,
   tags: [],
+  size: "",
   image: null,
   isActive: true,
 };
@@ -59,7 +61,7 @@ export function ProductForm({
 
   const setField = <K extends keyof ProductFormValues>(
     key: K,
-    value: ProductFormValues[K]
+    value: ProductFormValues[K],
   ) => {
     setValues((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => ({ ...prev, [key]: undefined }));
@@ -89,6 +91,7 @@ export function ProductForm({
         price: values.price ?? 0,
         stock: values.stock,
         tags: values.tags,
+        size: values.size?.trim() || null,
         ...(values.image?.base64.startsWith("data:")
           ? { imageFile: await (await fetch(values.image.base64)).blob() }
           : { image: values.image?.base64 ?? null }),
@@ -173,6 +176,14 @@ export function ProductForm({
               required
             />
           </Stack>
+
+          <TextField
+            label="Size"
+            value={values.size}
+            onChange={(e) => setField("size", e.target.value)}
+            placeholder="e.g. 8 in, 6-10 in, 12 x 14 in"
+            disabled={submitting}
+          />
 
           <ImageField
             label="Product image"

@@ -122,6 +122,36 @@ describe("ProductForm", () => {
     );
   });
 
+  it("submits the size as typed", async () => {
+    const onSubmit = vi.fn();
+
+    render(<ProductForm onSubmit={onSubmit} />);
+    await fillRequired();
+    await userEvent.type(screen.getByLabelText("Size"), "12 × 14 in");
+    await userEvent.click(screen.getByRole("button", { name: "Save product" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ size: "12 × 14 in" })
+    );
+  });
+
+  it("sends null when the size is cleared", async () => {
+    const onSubmit = vi.fn();
+
+    render(
+      <ProductForm
+        onSubmit={onSubmit}
+        initialValues={{ name: "Widget", price: 9.99, size: "8 in" }}
+      />
+    );
+    await userEvent.clear(screen.getByLabelText("Size"));
+    await userEvent.click(screen.getByRole("button", { name: "Save product" }));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ size: null })
+    );
+  });
+
   it("hands over a newly picked photo for uploading", async () => {
     const onSubmit = vi.fn();
 

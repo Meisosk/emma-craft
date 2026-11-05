@@ -7,6 +7,7 @@ interface ProductRow {
   description: string;
   price: number;
   tags: string[];
+  size: string | null;
   image: string | null;
   sale_count: number;
   stock: number;
@@ -22,6 +23,7 @@ function mapRowToProduct(row: ProductRow): Product {
     description: row.description,
     price: row.price,
     tags: row.tags,
+    size: row.size ?? undefined,
     image: row.image ?? undefined,
     saleCount: row.sale_count,
     stock: row.stock,
@@ -60,6 +62,7 @@ export async function createProduct(product: ProductFields) {
       description: product.description,
       price: product.price,
       tags: product.tags,
+      size: product.size,
       image: product.image,
       sale_count: product.saleCount,
       stock: product.stock,
@@ -84,6 +87,7 @@ export async function updateProduct(
     dbUpdates.description = updates.description;
   if (updates.price !== undefined) dbUpdates.price = updates.price;
   if (updates.tags !== undefined) dbUpdates.tags = updates.tags;
+  if (updates.size !== undefined) dbUpdates.size = updates.size;
   if (updates.image !== undefined) dbUpdates.image = updates.image;
   if (updates.saleCount !== undefined) dbUpdates.sale_count = updates.saleCount;
   if (updates.stock !== undefined) dbUpdates.stock = updates.stock;

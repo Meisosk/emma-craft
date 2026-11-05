@@ -4,6 +4,7 @@ export type Product = {
   description?: string;
   price: number;
   tags: string[];
+  size?: string;
   image?: string;
   saleCount: number;
   stock: number;
@@ -14,8 +15,9 @@ export type Product = {
 
 export type ProductInput = Omit<
   Product,
-  "id" | "createdAt" | "updatedAt" | "image"
+  "id" | "createdAt" | "updatedAt" | "image" | "size"
 > & {
+  size?: string | null;
   image?: string | null;
   imageFile?: Blob;
 };

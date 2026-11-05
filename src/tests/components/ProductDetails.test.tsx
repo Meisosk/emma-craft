@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import ProductDetails from "../../pages/ProductDetails";
 import type { Product } from "../../types";
@@ -33,18 +33,33 @@ const product: Product = {
   updatedAt: new Date().toISOString(),
 };
 
+const renderPage = (shown: Product = product) =>
+  render(
+    // Passing the product in router state skips the fetch, as ProductCard does.
+    <MemoryRouter
+      initialEntries={[{ pathname: "/products/42", state: { product: shown } }]}
+    >
+      <Routes>
+        <Route path="/products/:id" element={<ProductDetails />} />
+      </Routes>
+    </MemoryRouter>
+  );
+
 describe("ProductDetails", () => {
+  it("shows the size when it's set", () => {
+    renderPage({ ...product, size: "12 × 14 in" });
+
+    expect(screen.getByText("Size: 12 × 14 in")).toBeInTheDocument();
+  });
+
+  it("leaves the size out when it isn't set", () => {
+    renderPage();
+
+    expect(screen.queryByText(/Size:/)).not.toBeInTheDocument();
+  });
+
   it("counts the visit under /products", async () => {
-    render(
-      // Passing the product in router state skips the fetch, as ProductCard does.
-      <MemoryRouter
-        initialEntries={[{ pathname: "/products/42", state: { product } }]}
-      >
-        <Routes>
-          <Route path="/products/:id" element={<ProductDetails />} />
-        </Routes>
-      </MemoryRouter>
-    );
+    renderPage();
 
     await waitFor(() =>
       expect(insert).toHaveBeenCalledWith(

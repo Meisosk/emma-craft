@@ -91,6 +91,11 @@ export default function ProductDetails() {
               >
                 ${product.price.toFixed(2)}
               </Typography>
+              {product.size && (
+                <Typography color="text.secondary">
+                  Size: {product.size}
+                </Typography>
+              )}
               {(!product.isActive || product.tags.length > 0) && (
                 <Stack
                   direction="row"
