@@ -1,5 +1,6 @@
 import { AppBar, Link, Toolbar } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
+import CartButton from "./CartButton";
 
 export const SHOP_NAME = "Emma Craft";
 
@@ -28,7 +29,7 @@ export default function Header() {
         >
           {SHOP_NAME}
         </Link>
-        {/* The cart icon (EC-003) goes here, on the right. */}
+        <CartButton />
       </Toolbar>
     </AppBar>
   );

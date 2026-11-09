@@ -165,6 +165,24 @@ describe("ProductsView", () => {
     expect(screen.getByText("Add New Product")).toBeInTheDocument();
   });
 
+  it("opens the add form in a titled dialog", async () => {
+    renderProductsView({
+      products: [],
+      loading: false,
+      error: null,
+      isAdmin: true,
+      add: noop,
+      edit: noop,
+      remove: noop,
+    });
+
+    await userEvent.click(screen.getByText("Add New Product"));
+
+    expect(
+      screen.getByRole("dialog", { name: "Add New Product" })
+    ).toBeInTheDocument();
+  });
+
   describe("search and tag filter", () => {
     const candle = mockProduct({
       id: "1",

@@ -12,6 +12,7 @@ import {
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { useProduct } from "../hooks/useProduct";
 import HiddenChip from "../components/HiddenChip";
+import AddToCart from "../components/AddToCart";
 import { useTrackPageView } from "../hooks/useTrackPageView";
 
 export default function ProductDetails() {
@@ -115,6 +116,9 @@ export default function ProductDetails() {
                   ))}
                 </Stack>
               )}
+              <Box sx={{ py: 1 }}>
+                <AddToCart product={product} />
+              </Box>
               {product.description && (
                 <Typography
                   color="text.secondary"
