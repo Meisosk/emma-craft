@@ -5,6 +5,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import { AuthContext } from "../../contexts/AuthContext";
 import type { AuthContextValue } from "../../contexts/AuthContext";
 import Layout from "../../components/Layout";
+import { CartProvider } from "../../contexts/CartProvider";
 import { SHOP_NAME } from "../../components/Header";
 
 function mockAuth(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
@@ -25,14 +26,16 @@ function mockAuth(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
 function renderAt(path: string, auth: AuthContextValue = mockAuth()) {
   return render(
     <AuthContext.Provider value={auth}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route path="/" element={<div>Home content</div>} />
-            <Route path="/products/:id" element={<div>Product content</div>} />
-          </Route>
-        </Routes>
-      </MemoryRouter>
+      <CartProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/" element={<div>Home content</div>} />
+              <Route path="/products/:id" element={<div>Product content</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </CartProvider>
     </AuthContext.Provider>
   );
 }

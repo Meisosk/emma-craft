@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import ProductDetails from "../../pages/ProductDetails";
+import { CartProvider } from "../../contexts/CartProvider";
 import type { Product } from "../../types";
 
 // Mocks by relative path don't apply in browser mode here (the space in the
@@ -35,14 +36,16 @@ const product: Product = {
 
 const renderPage = (shown: Product = product) =>
   render(
-    // Passing the product in router state skips the fetch, as ProductCard does.
-    <MemoryRouter
-      initialEntries={[{ pathname: "/products/42", state: { product: shown } }]}
-    >
-      <Routes>
-        <Route path="/products/:id" element={<ProductDetails />} />
-      </Routes>
-    </MemoryRouter>
+    <CartProvider>
+      {/* Passing the product in router state skips the fetch, as ProductCard does. */}
+      <MemoryRouter
+        initialEntries={[{ pathname: "/products/42", state: { product: shown } }]}
+      >
+        <Routes>
+          <Route path="/products/:id" element={<ProductDetails />} />
+        </Routes>
+      </MemoryRouter>
+    </CartProvider>
   );
 
 describe("ProductDetails", () => {

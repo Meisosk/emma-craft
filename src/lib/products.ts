@@ -52,6 +52,15 @@ export async function getProduct(id: string) {
   return mapRowToProduct(data as ProductRow);
 }
 
+export async function getProductsByIds(ids: string[]) {
+  const { data, error } = await supabase
+    .from("products")
+    .select("*")
+    .in("id", ids);
+  if (error) throw error;
+  return (data as ProductRow[]).map(mapRowToProduct);
+}
+
 type ProductFields = Omit<ProductInput, "imageFile">;
 
 export async function createProduct(product: ProductFields) {

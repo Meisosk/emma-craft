@@ -13,6 +13,15 @@ export type Product = {
   updatedAt: string;
 };
 
+export type CartItem = {
+  productId: string;
+  name: string;
+  price: number;
+  size?: string;
+  image?: string;
+  quantity: number;
+};
+
 export type ProductInput = Omit<
   Product,
   "id" | "createdAt" | "updatedAt" | "image" | "size"
