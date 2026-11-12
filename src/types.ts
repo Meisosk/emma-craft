@@ -30,3 +30,46 @@ export type ProductInput = Omit<
   image?: string | null;
   imageFile?: Blob;
 };
+
+export type OrderCustomer = {
+  name: string;
+  email: string;
+  phone: string;
+  note: string;
+};
+
+export type OrderRequestItem = {
+  productId: string;
+  name: string;
+  size?: string;
+  price: number;
+  quantity: number;
+  lineTotal: number;
+};
+
+export type SubmittedOrderRequest = {
+  id: string;
+  items: OrderRequestItem[];
+  total: number;
+  createdAt: string;
+};
+
+export type OrderStatus =
+  | "to_fulfil"
+  | "in_progress"
+  | "ready"
+  | "delivered"
+  | "canceled";
+
+export type OrderRequest = {
+  id: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone?: string;
+  note?: string;
+  items: OrderRequestItem[];
+  total: number;
+  emailSent: boolean;
+  status: OrderStatus;
+  createdAt: string;
+};

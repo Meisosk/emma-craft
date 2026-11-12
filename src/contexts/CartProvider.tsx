@@ -37,6 +37,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setItems((prev) => prev.filter((item) => item.productId !== productId));
   }
 
+  function clear() {
+    setItems([]);
+  }
+
   async function refresh() {
     if (items.length === 0) return;
     try {
@@ -63,6 +67,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         add,
         setQuantity,
         remove,
+        clear,
         refresh,
       }}
     >
