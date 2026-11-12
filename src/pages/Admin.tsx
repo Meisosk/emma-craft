@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Box,
   Typography,
@@ -15,7 +15,12 @@ import {
   ToggleButtonGroup,
   Tabs,
   Tab,
+  Stack,
+  Chip,
+  IconButton,
 } from "@mui/material";
+import RefreshIcon from "@mui/icons-material/Refresh";
+import { alpha } from "@mui/material/styles";
 import {
   LineChart,
   Line,
@@ -33,9 +38,17 @@ import {
 } from "recharts";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../hooks/useAuth";
-import { groupViewsByDay } from "../lib/analytics";
+import {
+  EventRow,
+  getProductStats,
+  groupViewsByDay,
+  visitorEventsOnly,
+} from "../lib/analytics";
+import { getProducts } from "../lib/products";
+import { getOrderRequests } from "../lib/orderRequests";
 import { useNavigate } from "react-router-dom";
 import OrderRequests from "../components/OrderRequests";
+import { OrderRequest, Product } from "../types";
 
 interface PageViewRow {
   path: string;
@@ -44,90 +57,192 @@ interface PageViewRow {
   created_at: string;
 }
 
-interface EventRow {
-  event_name: string;
-  path: string;
-  metadata: Record<string, unknown> | null;
-  created_at: string;
+type RangeOption = "today" | "week" | "month" | "all";
+
+type Area = "visits" | "events" | "products";
+
+const AREAS: Area[] = ["visits", "events", "products"];
+
+type VisitsData = { views: PageViewRow[]; loadedAt: number };
+
+type EventsData = { events: EventRow[]; views: PageViewRow[]; loadedAt: number };
+
+type ProductsData = EventsData & {
+  products: Product[];
+  orders: OrderRequest[];
+};
+
+const DAY = 24 * 60 * 60 * 1000;
+
+function rangeCutoff(range: RangeOption, now: number) {
+  switch (range) {
+    case "today": {
+      const start = new Date(now);
+      start.setHours(0, 0, 0, 0);
+      return start.getTime();
+    }
+    case "week":
+      return now - 7 * DAY;
+    case "month":
+      return now - 30 * DAY;
+    case "all":
+    default:
+      return 0;
+  }
 }
 
-type RangeOption = "today" | "week" | "month" | "all";
+const inRange = (createdAt: string, cutoff: number) =>
+  new Date(createdAt).getTime() >= cutoff;
+
+async function fetchViews() {
+  const { data, error } = await supabase
+    .from("page_views")
+    .select("path, referrer, session_id, created_at")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as PageViewRow[];
+}
+
+async function fetchEvents() {
+  const { data, error } = await supabase
+    .from("events")
+    .select("event_name, path, metadata, session_id, created_at")
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as EventRow[];
+}
+
+async function fetchEventsData(): Promise<EventsData> {
+  const [events, views] = await Promise.all([fetchEvents(), fetchViews()]);
+  return { events, views, loadedAt: Date.now() };
+}
+
+async function fetchProductsData(): Promise<ProductsData> {
+  const [eventsData, products, orders] = await Promise.all([
+    fetchEventsData(),
+    getProducts(),
+    getOrderRequests(),
+  ]);
+  return { ...eventsData, products, orders };
+}
+
+const PRODUCT_STAT_COLUMNS = [
+  { key: "clicks", label: "Details page opens" },
+  { key: "addedToCart", label: "Added to cart" },
+  { key: "unitsRequested", label: "Units requested" },
+] as const;
+
+function RefreshButton({
+  label,
+  onClick,
+  disabled,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled: boolean;
+}) {
+  return (
+    <IconButton
+      aria-label={label}
+      title={label}
+      size="small"
+      onClick={onClick}
+      disabled={disabled}
+    >
+      <RefreshIcon fontSize="small" />
+    </IconButton>
+  );
+}
+
+function SectionHeading({
+  id,
+  title,
+  children,
+}: {
+  id?: string;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <Stack
+      direction="row"
+      spacing={1}
+      sx={{ alignItems: "center", justifyContent: "space-between" }}
+    >
+      <Typography id={id} variant="h6">
+        {title}
+      </Typography>
+      {children}
+    </Stack>
+  );
+}
 
 export default function Admin() {
   const { user, signOut } = useAuth();
   const theme = useTheme();
   const navigate = useNavigate();
-  const [views, setViews] = useState<PageViewRow[]>([]);
-  const [events, setEvents] = useState<EventRow[]>([]);
+  const [visitsData, setVisitsData] = useState<VisitsData | null>(null);
+  const [eventsData, setEventsData] = useState<EventsData | null>(null);
+  const [productsData, setProductsData] = useState<ProductsData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState<Record<Area, boolean>>({
+    visits: false,
+    events: false,
+    products: false,
+  });
   const [range, setRange] = useState<RangeOption>("month");
   const [tab, setTab] = useState<"orders" | "stats">("orders");
 
-  useEffect(() => {
-    Promise.all([
-      supabase
-        .from("page_views")
-        .select("path, referrer, session_id, created_at")
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("events")
-        .select("event_name, path, metadata, created_at")
-        .order("created_at", { ascending: false }),
-    ]).then(([viewsRes, eventsRes]) => {
-      if (viewsRes.error) console.error(viewsRes.error);
-      else setViews(viewsRes.data ?? []);
-
-      if (eventsRes.error) console.error(eventsRes.error);
-      else setEvents(eventsRes.data ?? []);
-
-      setLoading(false);
-    });
+  const loadArea = useCallback((area: Area) => {
+    const load = {
+      visits: () =>
+        fetchViews().then((views) =>
+          setVisitsData({ views, loadedAt: Date.now() })
+        ),
+      events: () => fetchEventsData().then(setEventsData),
+      products: () => fetchProductsData().then(setProductsData),
+    }[area];
+    return load()
+      .catch((err) => console.error(`Failed to load ${area}:`, err))
+      .finally(() => setRefreshing((prev) => ({ ...prev, [area]: false })));
   }, []);
 
-  const [now] = useState(() => Date.now());
+  useEffect(() => {
+    Promise.all(AREAS.map(loadArea)).then(() => setLoading(false));
+  }, [loadArea]);
 
-  // Cutoff timestamp for the selected range; "all" returns 0 so everything passes
-  const rangeCutoff = useMemo(() => {
-    switch (range) {
-      case "today": {
-        const start = new Date(now);
-        start.setHours(0, 0, 0, 0);
-        return start.getTime();
-      }
-      case "week":
-        return now - 7 * 24 * 60 * 60 * 1000;
-      case "month":
-        return now - 30 * 24 * 60 * 60 * 1000;
-      case "all":
-      default:
-        return 0;
-    }
-  }, [range, now]);
+  function refresh(area: Area) {
+    setRefreshing((prev) => ({ ...prev, [area]: true }));
+    loadArea(area);
+  }
 
-  const filteredViews = useMemo(
-    () => views.filter((v) => new Date(v.created_at).getTime() >= rangeCutoff),
-    [views, rangeCutoff]
-  );
+  const views = useMemo(() => visitsData?.views ?? [], [visitsData]);
+  const now = visitsData?.loadedAt ?? 0;
 
-  const filteredEvents = useMemo(
-    () => events.filter((e) => new Date(e.created_at).getTime() >= rangeCutoff),
-    [events, rangeCutoff]
-  );
+  const filteredViews = useMemo(() => {
+    const cutoff = rangeCutoff(range, now);
+    return views.filter((v) => inRange(v.created_at, cutoff));
+  }, [views, range, now]);
 
-  const productClickCounts = filteredEvents
-    .filter((e) => e.event_name === "product_click")
-    .reduce<Record<string, number>>((acc, e) => {
-      const label =
-        (e.metadata?.label as string | undefined) ??
-        (e.metadata?.productId as string | undefined) ??
-        "Unknown product";
-      acc[label] = (acc[label] ?? 0) + 1;
-      return acc;
-    }, {});
+  const filteredEvents = useMemo(() => {
+    if (!eventsData) return [];
+    const cutoff = rangeCutoff(range, eventsData.loadedAt);
+    return visitorEventsOnly(eventsData.events, eventsData.views).filter((e) =>
+      inRange(e.created_at, cutoff)
+    );
+  }, [eventsData, range]);
 
-  const productClickChartData = Object.entries(productClickCounts)
-    .map(([name, value]) => ({ name, value }))
-    .sort((a, b) => b.value - a.value);
+  const productStats = useMemo(() => {
+    if (!productsData) return [];
+    const cutoff = rangeCutoff(range, productsData.loadedAt);
+    return getProductStats(
+      visitorEventsOnly(productsData.events, productsData.views).filter((e) =>
+        inRange(e.created_at, cutoff)
+      ),
+      productsData.orders.filter((o) => inRange(o.createdAt, cutoff)),
+      productsData.products
+    );
+  }, [productsData, range]);
 
   const totalsByPath = filteredViews.reduce<Record<string, number>>(
     (acc, v) => {
@@ -143,9 +258,8 @@ export default function Admin() {
 
   // Kept as a fixed 24h stat regardless of the selected range
   const last24h = useMemo(() => {
-    return views.filter(
-      (v) => now - new Date(v.created_at).getTime() < 24 * 60 * 60 * 1000
-    ).length;
+    return views.filter((v) => now - new Date(v.created_at).getTime() < DAY)
+      .length;
   }, [views, now]);
 
   const referrerCounts = filteredViews.reduce<Record<string, number>>(
@@ -274,7 +388,16 @@ export default function Admin() {
         <OrderRequests />
       ) : (
         <>
-          <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 2, mb: 2 }}>
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "flex-end",
+              alignItems: "center",
+              gap: 1,
+              mt: 2,
+              mb: 2,
+            }}
+          >
             <ToggleButtonGroup
               value={range}
               exclusive
@@ -288,6 +411,11 @@ export default function Admin() {
               <ToggleButton value="month">Last month</ToggleButton>
               <ToggleButton value="all">All time</ToggleButton>
             </ToggleButtonGroup>
+            <RefreshButton
+              label="Refresh visits"
+              onClick={() => refresh("visits")}
+              disabled={loading || refreshing.visits}
+            />
           </Box>
 
           {loading ? (
@@ -422,8 +550,18 @@ export default function Admin() {
               </Grid>
 
               {/* Events table */}
-              <Paper sx={{ mt: 2, p: 2 }}>
-                <Typography variant="h6">Events</Typography>
+              <Paper
+                component="section"
+                aria-labelledby="events-heading"
+                sx={{ mt: 2, p: 2 }}
+              >
+                <SectionHeading id="events-heading" title="Events">
+                  <RefreshButton
+                    label="Refresh events"
+                    onClick={() => refresh("events")}
+                    disabled={refreshing.events}
+                  />
+                </SectionHeading>
                 {Object.keys(eventCounts).length === 0 ? (
                   <Typography color="text.secondary">
                     No events tracked yet.
@@ -485,11 +623,21 @@ export default function Admin() {
                 )}
               </Paper>
 
-              <Paper sx={{ mt: 2, p: 2 }}>
-                <Typography variant="h6">Product clicks</Typography>
-                {productClickChartData.length === 0 ? (
+              <Paper
+                component="section"
+                aria-labelledby="product-stats-heading"
+                sx={{ mt: 2, p: 2 }}
+              >
+                <SectionHeading id="product-stats-heading" title="Products">
+                  <RefreshButton
+                    label="Refresh products"
+                    onClick={() => refresh("products")}
+                    disabled={refreshing.products}
+                  />
+                </SectionHeading>
+                {productStats.length === 0 ? (
                   <Typography color="text.secondary">
-                    No product clicks yet.
+                    No product activity yet.
                   </Typography>
                 ) : (
                   <Table>
@@ -505,21 +653,24 @@ export default function Admin() {
                         >
                           Product
                         </TableCell>
-                        <TableCell
-                          align="right"
-                          sx={{
-                            color: theme.palette.primary.contrastText,
-                            fontWeight: 600,
-                          }}
-                        >
-                          Clicks
-                        </TableCell>
+                        {PRODUCT_STAT_COLUMNS.map((column) => (
+                          <TableCell
+                            key={column.key}
+                            align="center"
+                            sx={{
+                              color: theme.palette.primary.contrastText,
+                              fontWeight: 600,
+                            }}
+                          >
+                            {column.label}
+                          </TableCell>
+                        ))}
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {productClickChartData.map((row, i) => (
+                      {productStats.map((row, i) => (
                         <TableRow
-                          key={row.name}
+                          key={row.productId}
                           sx={{
                             backgroundColor:
                               i % 2 === 0
@@ -531,14 +682,33 @@ export default function Admin() {
                           }}
                         >
                           <TableCell sx={{ borderColor: theme.palette.divider }}>
-                            {row.name}
+                            <Stack
+                              direction="row"
+                              spacing={1}
+                              sx={{ alignItems: "center" }}
+                            >
+                              <span>{row.name}</span>
+                              {row.deleted && (
+                                <Chip
+                                  label="Deleted"
+                                  size="small"
+                                  sx={{
+                                    bgcolor: alpha(theme.palette.error.main, 0.12),
+                                    color: theme.palette.error.dark,
+                                  }}
+                                />
+                              )}
+                            </Stack>
                           </TableCell>
-                          <TableCell
-                            align="right"
-                            sx={{ borderColor: theme.palette.divider }}
-                          >
-                            {row.value}
-                          </TableCell>
+                          {PRODUCT_STAT_COLUMNS.map((column) => (
+                            <TableCell
+                              key={column.key}
+                              align="center"
+                              sx={{ borderColor: theme.palette.divider }}
+                            >
+                              {row[column.key]}
+                            </TableCell>
+                          ))}
                         </TableRow>
                       ))}
                     </TableBody>

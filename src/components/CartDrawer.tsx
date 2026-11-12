@@ -21,6 +21,8 @@ import { CartItem, OrderCustomer, SubmittedOrderRequest } from "../types";
 import { MAX_QUANTITY } from "../lib/cart";
 import { PRODUCTS_SECTION_ID } from "../pages/WelcomePage";
 import OrderRequestForm from "./OrderRequestForm";
+import { useTrackEvent } from "../hooks/useTrackEvent";
+import { ORDER_REQUEST_STARTED_EVENT } from "../lib/analytics";
 
 interface CartDrawerProps {
   open: boolean;
@@ -44,7 +46,8 @@ const TITLES: Record<Step, string> = {
 };
 
 export default function CartDrawer({ open, onClose }: CartDrawerProps) {
-  const { items, total, setQuantity, remove, clear, refresh } = useCart();
+  const { items, count, total, setQuantity, remove, clear, refresh } = useCart();
+  const trackEvent = useTrackEvent();
   const [pendingRemoval, setPendingRemoval] = useState<CartItem | null>(null);
   const [step, setStep] = useState<Step>("cart");
   const [customer, setCustomer] = useState<OrderCustomer>(EMPTY_CUSTOMER);
@@ -64,6 +67,14 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
     );
     setStep("cart");
     void refresh();
+  }
+
+  function handleProceed() {
+    setStep("details");
+    trackEvent(ORDER_REQUEST_STARTED_EVENT, "/cart", {
+      itemCount: count,
+      total,
+    });
   }
 
   function handleSent(order: SubmittedOrderRequest) {
@@ -305,7 +316,7 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
                 <Button
                   variant="contained"
                   size="large"
-                  onClick={() => setStep("details")}
+                  onClick={handleProceed}
                   sx={{ borderRadius: 999, textTransform: "none" }}
                 >
                   Proceed to order request

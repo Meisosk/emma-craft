@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigationType } from "react-router-dom";
 import { Box } from "@mui/material";
 import { useTrackPageView } from "../hooks/useTrackPageView";
 import { HeroBanner } from "sosk-ui-lib";
@@ -11,8 +11,10 @@ export const PRODUCTS_SECTION_ID = "products";
 
 function useScrollToHash() {
   const { hash, key } = useLocation();
+  const navigationType = useNavigationType();
 
   useEffect(() => {
+    if (navigationType === "POP") return;
     const target = hash ? document.getElementById(hash.slice(1)) : null;
     if (!target) return;
     const scroll = () => target.scrollIntoView({ behavior: "smooth" });
@@ -27,7 +29,7 @@ function useScrollToHash() {
     );
     return () =>
       imagesAbove.forEach((img) => img.removeEventListener("load", scroll));
-  }, [hash, key]);
+  }, [hash, key, navigationType]);
 }
 
 function WelcomePage() {

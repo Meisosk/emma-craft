@@ -26,6 +26,8 @@ import { useAuth } from "../hooks/useAuth";
 import { Product, ProductInput } from "../types";
 import ProductCard from "./ProductCard";
 import ProductForm from "./ProductForm";
+import { useTrackEvent } from "../hooks/useTrackEvent";
+import { TAG_FILTER_EVENT } from "../lib/analytics";
 
 export interface ProductsViewProps {
   products: Product[];
@@ -118,6 +120,7 @@ export function ProductsView({
   edit,
   remove,
 }: ProductsViewProps) {
+  const trackEvent = useTrackEvent();
   const [sortBy, setSortBy] = useState<SortOption>("name-asc");
   const [search, setSearch] = useState("");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -138,10 +141,12 @@ export function ProductsView({
 
   const isFiltered = search.trim() !== "" || selectedTags.length > 0;
 
-  const toggleTag = (tag: string) =>
+  const toggleTag = (tag: string) => {
+    if (!selectedTags.includes(tag)) trackEvent(TAG_FILTER_EVENT, "/", { tag });
     setSelectedTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
     );
+  };
 
   const clearFilters = () => {
     setSearch("");

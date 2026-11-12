@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   Box,
   Chip,
   Divider,
+  IconButton,
   InputAdornment,
   Link,
   Paper,
@@ -12,6 +13,7 @@ import {
   Typography,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
+import RefreshIcon from "@mui/icons-material/Refresh";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import {
   getOrderRequests,
@@ -40,6 +42,7 @@ const formatDate = (value: string) =>
 export default function OrderRequests() {
   const [requests, setRequests] = useState<OrderRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
   const [updateError, setUpdateError] = useState(false);
   const [filter, setFilter] = useState<Filter>("open");
@@ -74,50 +77,90 @@ export default function OrderRequests() {
     }
   }
 
+  const loadRequests = useCallback(
+    () =>
+      getOrderRequests()
+        .then((rows) => {
+          setRequests(rows);
+          setError(false);
+        })
+        .catch((err) => {
+          console.error("Failed to load order requests:", err);
+          setError(true);
+        })
+        .finally(() => {
+          setLoading(false);
+          setRefreshing(false);
+        }),
+    []
+  );
+
   useEffect(() => {
-    getOrderRequests()
-      .then(setRequests)
-      .catch((err) => {
-        console.error("Failed to load order requests:", err);
-        setError(true);
-      })
-      .finally(() => setLoading(false));
-  }, []);
+    loadRequests();
+  }, [loadRequests]);
+
+  function refresh() {
+    setRefreshing(true);
+    setUpdateError(false);
+    loadRequests();
+  }
 
   return (
     <Paper component="section" aria-labelledby="order-requests-title" sx={{ mt: 2, p: 2 }}>
       <Stack
-        direction={{ xs: "column", sm: "row" }}
-        spacing={1.5}
+        direction="row"
+        useFlexGap
         sx={{
           justifyContent: "space-between",
-          alignItems: { sm: "center" },
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 1.5,
           mb: 1.5,
         }}
       >
         <Typography id="order-requests-title" variant="h6">
           Order requests
         </Typography>
-        {requests.length > 0 && (
-          <TextField
-            type="search"
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{
+            alignItems: "center",
+            justifyContent: "flex-end",
+            ml: "auto",
+            width: { xs: requests.length > 0 ? "100%" : "auto", sm: "auto" },
+          }}
+        >
+          {requests.length > 0 && (
+            <TextField
+              type="search"
+              size="small"
+              placeholder="Search by name"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              sx={{ flex: { xs: 1, sm: "none" }, width: { sm: 280 } }}
+              slotProps={{
+                htmlInput: { "aria-label": "Search orders by name" },
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchIcon fontSize="small" />
+                    </InputAdornment>
+                  ),
+                },
+              }}
+            />
+          )}
+          <IconButton
+            aria-label="Refresh order requests"
+            title="Refresh order requests"
             size="small"
-            placeholder="Search by name"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            sx={{ width: { xs: "100%", sm: 280 } }}
-            slotProps={{
-              htmlInput: { "aria-label": "Search orders by name" },
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchIcon fontSize="small" />
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
-        )}
+            onClick={refresh}
+            disabled={loading || refreshing}
+          >
+            <RefreshIcon fontSize="small" />
+          </IconButton>
+        </Stack>
       </Stack>
       {loading ? (
         <Typography color="text.secondary">Loading order requests...</Typography>
@@ -202,7 +245,11 @@ export default function OrderRequests() {
                         variant="outlined"
                         icon={<WarningAmberIcon />}
                         label="Email not sent"
-                        sx={{ "& .MuiChip-icon": { color: "warning.dark" } }}
+                        sx={{
+                          px: 0.75,
+                          "& .MuiChip-label": { px: 1 },
+                          "& .MuiChip-icon": { color: "warning.dark" },
+                        }}
                         title="This request was saved, but the email to Emma failed"
                       />
                     )}

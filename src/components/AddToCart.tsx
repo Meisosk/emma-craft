@@ -6,9 +6,12 @@ import { useCart } from "../hooks/useCart";
 import { QuantityPicker } from "sosk-ui-lib";
 import { Product } from "../types";
 import { MAX_QUANTITY } from "../lib/cart";
+import { ADD_TO_CART_EVENT } from "../lib/analytics";
+import { useTrackEvent } from "../hooks/useTrackEvent";
 
 export default function AddToCart({ product }: { product: Product }) {
   const { add } = useCart();
+  const trackEvent = useTrackEvent();
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
 
@@ -20,6 +23,11 @@ export default function AddToCart({ product }: { product: Product }) {
 
   function handleAdd() {
     add(product, quantity);
+    trackEvent(ADD_TO_CART_EVENT, "/products", {
+      productId: product.id,
+      name: product.name,
+      quantity,
+    });
     setQuantity(1);
     setAdded(true);
   }

@@ -4,6 +4,8 @@ import PhoneIcon from "@mui/icons-material/Phone";
 import EmailIcon from "@mui/icons-material/Email";
 import emailjs from "@emailjs/browser";
 import { ContactForm, ContactFormData } from "sosk-ui-lib";
+import { trackEvent } from "../hooks/useTrackEvent";
+import { CONTACT_MESSAGE_SENT_EVENT } from "../lib/analytics";
 
 const SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
 const TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
@@ -22,9 +24,7 @@ const handleContactSubmit = (data: ContactFormData) =>
       },
       PUBLIC_KEY
     )
-    .then(() => {
-      console.log("Email sent successfully!", data);
-    });
+    .then(() => trackEvent(CONTACT_MESSAGE_SENT_EVENT, "/"));
 
 export default function ContactSection() {
   return (

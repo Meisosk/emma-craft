@@ -97,6 +97,25 @@ describe("Order requests", () => {
     expect(items[1]).toHaveTextContent("Ann");
   });
 
+  it("picks up new requests when refreshed", async () => {
+    order
+      .mockResolvedValueOnce({ data: [request()], error: null })
+      .mockResolvedValueOnce({
+        data: [request({ id: "req-2", customer_name: "Bea" }), request()],
+        error: null,
+      });
+    render(<OrderRequests />);
+
+    expect(await entries()).toHaveLength(1);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Refresh order requests" })
+    );
+
+    await waitFor(async () => expect(await entries()).toHaveLength(2));
+    expect((await entries())[0]).toHaveTextContent("Bea");
+  });
+
   it("shows the customer's details, items and total", async () => {
     order.mockResolvedValue({ data: [request()], error: null });
     render(<OrderRequests />);
