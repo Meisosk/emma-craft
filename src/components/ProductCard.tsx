@@ -5,6 +5,7 @@ import { Product, ProductInput } from "../types";
 import ProductForm from "./ProductForm";
 import HiddenChip from "./HiddenChip";
 import { useTrackEvent } from "../hooks/useTrackEvent";
+import { PRODUCT_CLICK_EVENT } from "../lib/analytics";
 import { useNavigate } from "react-router-dom";
 
 interface ProductCardProps {
@@ -46,12 +47,14 @@ export default function ProductCard({
       description={product.description}
       highlight={`$${product.price.toFixed(2)}`}
       onClick={() => {
-        trackEvent("Total product clicks", "/products", {
-          label: `${product.name} clicked`,
+        trackEvent(PRODUCT_CLICK_EVENT, "/products", {
           productId: product.id,
+          name: product.name,
         });
         // Pass the loaded product along so the details page can skip refetching it.
-        navigate(`/products/${product.id}`, { state: { product } });
+        navigate(`/products/${product.id}`, {
+          state: { product, fromShop: true },
+        });
       }}
       footer={
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>

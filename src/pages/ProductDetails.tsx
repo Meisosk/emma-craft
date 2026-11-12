@@ -1,4 +1,4 @@
-import { useParams, Link } from "react-router";
+import { useParams, Link, useLocation, useNavigate } from "react-router";
 import {
   Alert,
   Box,
@@ -21,12 +21,21 @@ export default function ProductDetails() {
   // One bucket for all product pages so the admin's per-page chart stays
   // readable; which products get clicked is tracked by ProductCard.
   useTrackPageView("/products");
+  const location = useLocation();
+  const navigate = useNavigate();
+  const cameFromShop = !!(location.state as { fromShop?: boolean } | null)
+    ?.fromShop;
 
   return (
     <Box sx={{ m: { xs: 3, lg: 8 } }}>
       <Button
         component={Link}
         to="/"
+        onClick={(e) => {
+          if (!cameFromShop) return;
+          e.preventDefault();
+          navigate(-1);
+        }}
         startIcon={<ArrowBackIcon />}
         sx={{ mb: 3 }}
       >

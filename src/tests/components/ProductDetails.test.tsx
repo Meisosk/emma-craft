@@ -1,6 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Routes, Route } from "react-router-dom";
+import userEvent from "@testing-library/user-event";
+import {
+  MemoryRouter,
+  Routes,
+  Route,
+  useNavigationType,
+} from "react-router-dom";
 import ProductDetails from "../../pages/ProductDetails";
 import { CartProvider } from "../../contexts/CartProvider";
 import type { Product } from "../../types";
@@ -34,6 +40,10 @@ const product: Product = {
   updatedAt: new Date().toISOString(),
 };
 
+function HomeSpy() {
+  return <div>Home: {useNavigationType()}</div>;
+}
+
 const renderPage = (shown: Product = product) =>
   render(
     <CartProvider>
@@ -59,6 +69,45 @@ describe("ProductDetails", () => {
     renderPage();
 
     expect(screen.queryByText(/Size:/)).not.toBeInTheDocument();
+  });
+
+  describe("Back to products", () => {
+    const renderWithHistory = (state: Record<string, unknown>) =>
+      render(
+        <CartProvider>
+          <MemoryRouter
+            initialEntries={[
+              "/?page=earlier",
+              "/",
+              { pathname: "/products/42", state: { product, ...state } },
+            ]}
+            initialIndex={2}
+          >
+            <Routes>
+              <Route path="/" element={<HomeSpy />} />
+              <Route path="/products/:id" element={<ProductDetails />} />
+            </Routes>
+          </MemoryRouter>
+        </CartProvider>
+      );
+
+    it("goes back in history when the visitor came from the shop", async () => {
+      renderWithHistory({ fromShop: true });
+
+      await userEvent.click(screen.getByRole("link", { name: "Back to products" }));
+
+      expect(await screen.findByText("Home: POP")).toBeInTheDocument();
+    });
+
+    it("opens the shop fresh when the visitor arrived from a link", async () => {
+      renderWithHistory({});
+
+      const back = screen.getByRole("link", { name: "Back to products" });
+      expect(back).toHaveAttribute("href", "/");
+      await userEvent.click(back);
+
+      expect(await screen.findByText("Home: PUSH")).toBeInTheDocument();
+    });
   });
 
   it("counts the visit under /products", async () => {

@@ -31,6 +31,15 @@ vi.mock("sosk-ui-lib", async (importOriginal) => {
   };
 });
 
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: () => ({
+    auth: {
+      getSession: () => Promise.resolve({ data: { session: null } }),
+    },
+    from: () => ({ insert: () => Promise.resolve({ error: null }) }),
+  }),
+}));
+
 vi.mock("../../components/ProductForm", () => ({
   default: () => <div>Product Form</div>,
 }));
