@@ -109,6 +109,7 @@ export function ProductForm({
       <Box sx={{ padding: 2 }}>
         <Stack spacing={2}>
           <TextField
+            size="small"
             label="Product name"
             value={values.name}
             onChange={(e) => setField("name", e.target.value)}
@@ -119,6 +120,7 @@ export function ProductForm({
           />
 
           <TextField
+            size="small"
             label="Description"
             value={values.description}
             onChange={(e) => setField("description", e.target.value)}
@@ -130,6 +132,7 @@ export function ProductForm({
           <Autocomplete
             multiple
             freeSolo
+            size="small"
             options={existingTags}
             value={values.tags}
             onChange={(_, newTags) => setField("tags", newTags)}
@@ -154,6 +157,7 @@ export function ProductForm({
 
           <Stack direction="row" spacing={2}>
             <TextField
+              size="small"
               label="Price"
               price
               value={values?.price}
@@ -165,6 +169,7 @@ export function ProductForm({
             />
 
             <TextField
+              size="small"
               label="Stock"
               type="number"
               value={values.stock}
@@ -178,6 +183,7 @@ export function ProductForm({
           </Stack>
 
           <TextField
+            size="small"
             label="Size"
             value={values.size}
             onChange={(e) => setField("size", e.target.value)}

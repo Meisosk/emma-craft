@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import {
+  Alert,
   Box,
   Button,
   Divider,
@@ -13,28 +14,75 @@ import { Link as RouterLink } from "react-router-dom";
 import CloseIcon from "@mui/icons-material/Close";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import ShoppingCartOutlinedIcon from "@mui/icons-material/ShoppingCartOutlined";
+import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
 import { useCart } from "../hooks/useCart";
 import { ConfirmDialog, QuantityPicker } from "sosk-ui-lib";
-import { CartItem } from "../types";
+import { CartItem, OrderCustomer, SubmittedOrderRequest } from "../types";
 import { MAX_QUANTITY } from "../lib/cart";
 import { PRODUCTS_SECTION_ID } from "../pages/WelcomePage";
+import OrderRequestForm from "./OrderRequestForm";
 
 interface CartDrawerProps {
   open: boolean;
   onClose: () => void;
 }
 
+type Step = "cart" | "details" | "sent";
+
+type SentSummary = {
+  name: string;
+  email: string;
+  missingCount: number;
+};
+
+const EMPTY_CUSTOMER: OrderCustomer = { name: "", email: "", phone: "", note: "" };
+
+const TITLES: Record<Step, string> = {
+  cart: "Your cart",
+  details: "Send order request",
+  sent: "Request sent",
+};
+
 export default function CartDrawer({ open, onClose }: CartDrawerProps) {
-  const { items, total, setQuantity, remove } = useCart();
+  const { items, total, setQuantity, remove, clear, refresh } = useCart();
   const [pendingRemoval, setPendingRemoval] = useState<CartItem | null>(null);
+  const [step, setStep] = useState<Step>("cart");
+  const [customer, setCustomer] = useState<OrderCustomer>(EMPTY_CUSTOMER);
+  const [sent, setSent] = useState<SentSummary | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const cartTitleId = useId();
+
+  function handleClose() {
+    onClose();
+    setNotice(null);
+    setStep("cart");
+  }
+
+  function handleUnavailable() {
+    setNotice(
+      "The items in your cart are no longer available, so your request wasn't sent."
+    );
+    setStep("cart");
+    void refresh();
+  }
+
+  function handleSent(order: SubmittedOrderRequest) {
+    setSent({
+      name: customer.name.trim(),
+      email: customer.email.trim(),
+      missingCount: items.length - order.items.length,
+    });
+    clear();
+    setCustomer(EMPTY_CUSTOMER);
+    setStep("sent");
+  }
 
   return (
     <>
       <Drawer
         anchor="right"
         open={open}
-        onClose={onClose}
+        onClose={handleClose}
         slotProps={{
           paper: {
             "aria-labelledby": cartTitleId,
@@ -60,14 +108,60 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
               component="h2"
               sx={{ fontWeight: 700 }}
             >
-              Your cart
+              {TITLES[step]}
             </Typography>
-            <IconButton aria-label="Close cart" onClick={onClose} edge="end">
+            <IconButton aria-label="Close cart" onClick={handleClose} edge="end">
               <CloseIcon />
             </IconButton>
           </Stack>
 
-          {items.length === 0 ? (
+          {notice && step === "cart" && (
+            <Alert
+              severity="warning"
+              onClose={() => setNotice(null)}
+              sx={{ mx: 3, mt: 2 }}
+            >
+              {notice}
+            </Alert>
+          )}
+
+          {step === "sent" && sent ? (
+            <Stack
+              spacing={1.5}
+              sx={{
+                flexGrow: 1,
+                alignItems: "center",
+                justifyContent: "center",
+                p: 3,
+                textAlign: "center",
+              }}
+            >
+              <CheckCircleOutlineIcon
+                sx={{ fontSize: 56, color: "success.main" }}
+              />
+              <Typography variant="h6">Thanks, {sent.name}!</Typography>
+              <Typography color="text.secondary">
+                Your order request is on its way to Emma. She'll be in touch at{" "}
+                <strong>{sent.email}</strong> to arrange payment and pickup.
+              </Typography>
+              {sent.missingCount > 0 && (
+                <Typography color="text.secondary">
+                  {sent.missingCount === 1
+                    ? "One item is no longer available, so it wasn't included."
+                    : `${sent.missingCount} items are no longer available, so they weren't included.`}
+                </Typography>
+              )}
+              <Button
+                component={RouterLink}
+                to={`/#${PRODUCTS_SECTION_ID}`}
+                onClick={handleClose}
+                variant="outlined"
+                sx={{ mt: 1, borderRadius: 999, textTransform: "none" }}
+              >
+                Continue shopping
+              </Button>
+            </Stack>
+          ) : items.length === 0 ? (
             <Stack
               spacing={1}
               sx={{
@@ -95,6 +189,14 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
                 Browse products
               </Button>
             </Stack>
+          ) : step === "details" ? (
+            <OrderRequestForm
+              customer={customer}
+              onChange={setCustomer}
+              onBack={() => setStep("cart")}
+              onSent={handleSent}
+              onUnavailable={handleUnavailable}
+            />
           ) : (
             <>
               <Stack
@@ -187,23 +289,27 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
                 ))}
               </Stack>
               <Stack
-                direction="row"
-                sx={{
-                  justifyContent: "space-between",
-                  px: 3,
-                  py: 2,
-                  borderTop: 1,
-                  borderColor: "divider",
-                }}
+                spacing={2}
+                sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider" }}
               >
-                <Typography variant="h6">Total</Typography>
-                <Typography
-                  variant="h6"
-                  data-testid="cart-total"
-                  sx={{ fontWeight: 700 }}
+                <Stack direction="row" sx={{ justifyContent: "space-between" }}>
+                  <Typography variant="h6">Total</Typography>
+                  <Typography
+                    variant="h6"
+                    data-testid="cart-total"
+                    sx={{ fontWeight: 700 }}
+                  >
+                    ${total.toFixed(2)}
+                  </Typography>
+                </Stack>
+                <Button
+                  variant="contained"
+                  size="large"
+                  onClick={() => setStep("details")}
+                  sx={{ borderRadius: 999, textTransform: "none" }}
                 >
-                  ${total.toFixed(2)}
-                </Typography>
+                  Proceed to order request
+                </Button>
               </Stack>
             </>
           )}
