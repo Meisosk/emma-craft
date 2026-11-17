@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Badge, IconButton } from "@mui/material";
+import { Button } from "@mui/material";
 import ShoppingCartOutlinedIcon from "@mui/icons-material/ShoppingCartOutlined";
 import { useCart } from "../hooks/useCart";
 import CartDrawer from "./CartDrawer";
@@ -15,15 +15,22 @@ export default function CartButton() {
 
   return (
     <>
-      <IconButton
+      <Button
         color="inherit"
         aria-label={`Cart, ${count} ${count === 1 ? "item" : "items"}`}
         onClick={openCart}
+        startIcon={<ShoppingCartOutlinedIcon />}
+        sx={{
+          minHeight: 44,
+          fontSize: "1rem",
+          fontWeight: 600,
+          letterSpacing: 0,
+          textTransform: "none",
+          whiteSpace: "nowrap",
+        }}
       >
-        <Badge badgeContent={count} color="primary">
-          <ShoppingCartOutlinedIcon />
-        </Badge>
-      </IconButton>
+        Cart ({count})
+      </Button>
       <CartDrawer open={open} onClose={() => setOpen(false)} />
     </>
   );

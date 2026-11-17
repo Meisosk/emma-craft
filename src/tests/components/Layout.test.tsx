@@ -1,12 +1,14 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import type { Session, User } from "@supabase/supabase-js";
 import { AuthContext } from "../../contexts/AuthContext";
 import type { AuthContextValue } from "../../contexts/AuthContext";
 import Layout from "../../components/Layout";
 import { CartProvider } from "../../contexts/CartProvider";
-import { SHOP_NAME } from "../../components/Header";
+import { ShopSearchProvider } from "../../contexts/ShopSearchProvider";
+import { SHOP_NAME } from "../../lib/constants";
 
 function mockAuth(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
   return {
@@ -27,14 +29,16 @@ function renderAt(path: string, auth: AuthContextValue = mockAuth()) {
   return render(
     <AuthContext.Provider value={auth}>
       <CartProvider>
-        <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route element={<Layout />}>
-              <Route path="/" element={<div>Home content</div>} />
-              <Route path="/products/:id" element={<div>Product content</div>} />
-            </Route>
-          </Routes>
-        </MemoryRouter>
+        <ShopSearchProvider>
+          <MemoryRouter initialEntries={[path]}>
+            <Routes>
+              <Route element={<Layout />}>
+                <Route path="/" element={<div>Home content</div>} />
+                <Route path="/products/:id" element={<div>Product content</div>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </ShopSearchProvider>
       </CartProvider>
     </AuthContext.Provider>
   );
@@ -59,6 +63,26 @@ describe("Layout", () => {
       "href",
       "/"
     );
+  });
+
+  it("takes a search made on another page to the product list", async () => {
+    renderAt("/products/1");
+
+    await userEvent.type(screen.getByLabelText("Search products"), "bowl{Enter}");
+
+    expect(screen.getByText("Home content")).toBeInTheDocument();
+    expect(screen.getByLabelText("Search products")).toHaveValue("bowl");
+  });
+
+  it("links to the ordering help from the footer", () => {
+    renderAt("/");
+
+    expect(
+      screen.getByRole("link", { name: "How ordering works" })
+    ).toHaveAttribute("href", "/help#ordering");
+    expect(
+      screen.getByRole("link", { name: "Pickup and payment" })
+    ).toHaveAttribute("href", "/help#pickup");
   });
 
   it("shows the admin banner only when signed in", () => {

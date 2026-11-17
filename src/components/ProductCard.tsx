@@ -1,31 +1,34 @@
-import { Chip, Stack } from "@mui/material";
 import { MediaCard, ImageFieldValue } from "sosk-ui-lib";
 import { useAuth } from "../hooks/useAuth";
 import { Product, ProductInput } from "../types";
 import ProductForm from "./ProductForm";
 import HiddenChip from "./HiddenChip";
+import { QuickAddToCart } from "./AddToCart";
 import { useTrackEvent } from "../hooks/useTrackEvent";
 import { PRODUCT_CLICK_EVENT } from "../lib/analytics";
 import { useNavigate } from "react-router-dom";
 
 interface ProductCardProps {
   product: Product;
-  existingTags: string[];
-  onEdit: (id: string, updates: Partial<ProductInput>) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
+  existingTags?: string[];
+  onEdit?: (id: string, updates: Partial<ProductInput>) => Promise<void>;
+  onDelete?: (id: string) => Promise<void>;
+  fromProductList?: boolean;
 }
 
-export default function ProductCard({
-  product,
-  existingTags,
-  onEdit,
-  onDelete,
-}: ProductCardProps) {
+export default function ProductCard(props: ProductCardProps) {
+  const {
+    product,
+    existingTags = [],
+    onEdit,
+    onDelete,
+    fromProductList = true,
+  } = props;
   const { effectiveUser } = useAuth();
   const trackEvent = useTrackEvent();
   const navigate = useNavigate();
 
-  const isAdmin = !!effectiveUser;
+  const canManage = !!effectiveUser && !!onEdit && !!onDelete;
 
   function stringToImageFieldValue(
     image: string | undefined
@@ -41,11 +44,18 @@ export default function ProductCard({
 
   return (
     <MediaCard
+      variant="outlined"
+      density="compact"
       image={product.image}
       imageAlt={product.name}
+      imageAspectRatio="1 / 1"
       title={product.name}
-      description={product.description}
+      titleComponent="h3"
+      subtitle={product.size ? `Size: ${product.size}` : undefined}
       highlight={`$${product.price.toFixed(2)}`}
+      footer={!product.isActive ? <HiddenChip /> : undefined}
+      actions={<QuickAddToCart product={product} />}
+      sx={{ cursor: "pointer", bgcolor: "background.surface" }}
       onClick={() => {
         trackEvent(PRODUCT_CLICK_EVENT, "/products", {
           productId: product.id,
@@ -53,24 +63,10 @@ export default function ProductCard({
         });
         // Pass the loaded product along so the details page can skip refetching it.
         navigate(`/products/${product.id}`, {
-          state: { product, fromShop: true },
+          state: { product, fromProductList },
         });
       }}
-      footer={
-        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
-          {!product.isActive && <HiddenChip />}
-          {product.tags.map((tag) => (
-            <Chip
-              key={tag}
-              label={tag}
-              size="small"
-              color="secondary"
-              variant="outlined"
-            />
-          ))}
-        </Stack>
-      }
-      {...(isAdmin && {
+      {...(canManage && {
         onEdit: async (payload: Record<string, unknown>) => {
           await onEdit(product.id, payload as Partial<ProductInput>);
         },

@@ -5,6 +5,7 @@ import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { AuthContext } from "../../contexts/AuthContext";
 import type { AuthContextValue } from "../../contexts/AuthContext";
 import { CartProvider } from "../../contexts/CartProvider";
+import { ShopSearchProvider } from "../../contexts/ShopSearchProvider";
 import Layout from "../../components/Layout";
 import ProductDetails from "../../pages/ProductDetails";
 import type { CartItem, Product } from "../../types";
@@ -19,7 +20,13 @@ vi.mock("@supabase/supabase-js", () => ({
     auth: {
       getSession: () => Promise.resolve({ data: { session: null } }),
     },
-    from: () => ({ insert, select: () => ({ in: inIds }) }),
+    from: () => ({
+      insert,
+      select: () => ({
+        in: inIds,
+        order: () => Promise.resolve({ data: [], error: null }),
+      }),
+    }),
   }),
 }));
 
@@ -84,18 +91,20 @@ const renderShop = (path = "/") =>
   render(
     <AuthContext.Provider value={auth}>
       <CartProvider>
-        <MemoryRouter
-          initialEntries={[
-            path === "/" ? path : { pathname: path, state: { product } },
-          ]}
-        >
-          <Routes>
-            <Route element={<Layout />}>
-              <Route path="/" element={<div>Home content</div>} />
-              <Route path="/products/:id" element={<ProductDetails />} />
-            </Route>
-          </Routes>
-        </MemoryRouter>
+        <ShopSearchProvider>
+          <MemoryRouter
+            initialEntries={[
+              path === "/" ? path : { pathname: path, state: { product } },
+            ]}
+          >
+            <Routes>
+              <Route element={<Layout />}>
+                <Route path="/" element={<div>Home content</div>} />
+                <Route path="/products/:id" element={<ProductDetails />} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </ShopSearchProvider>
       </CartProvider>
     </AuthContext.Provider>
   );

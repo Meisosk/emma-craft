@@ -7,6 +7,8 @@ import { AuthContext } from "../../contexts/AuthContext";
 import type { AuthContextValue } from "../../contexts/AuthContext";
 import type { Product } from "../../types";
 import { ProductsView } from "../../components/Products";
+import ShopSearch from "../../components/ShopSearch";
+import { ShopSearchProvider } from "../../contexts/ShopSearchProvider";
 
 vi.mock("sosk-ui-lib", async (importOriginal) => {
   const actual = await importOriginal<typeof import("sosk-ui-lib")>();
@@ -63,7 +65,10 @@ function renderProductsView(props: ComponentProps<typeof ProductsView>) {
   return render(
     <MemoryRouter>
       <AuthContext.Provider value={mockAuth()}>
-        <ProductsView {...props} />
+        <ShopSearchProvider>
+          <ShopSearch />
+          <ProductsView {...props} />
+        </ShopSearchProvider>
       </AuthContext.Provider>
     </MemoryRouter>
   );

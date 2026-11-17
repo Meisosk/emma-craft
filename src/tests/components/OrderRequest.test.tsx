@@ -5,6 +5,7 @@ import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { AuthContext } from "../../contexts/AuthContext";
 import type { AuthContextValue } from "../../contexts/AuthContext";
 import { CartProvider } from "../../contexts/CartProvider";
+import { ShopSearchProvider } from "../../contexts/ShopSearchProvider";
 import Layout from "../../components/Layout";
 import type { CartItem } from "../../types";
 
@@ -101,13 +102,15 @@ const renderShop = () =>
   render(
     <AuthContext.Provider value={auth}>
       <CartProvider>
-        <MemoryRouter>
-          <Routes>
-            <Route element={<Layout />}>
-              <Route path="/" element={<div>Home content</div>} />
-            </Route>
-          </Routes>
-        </MemoryRouter>
+        <ShopSearchProvider>
+          <MemoryRouter>
+            <Routes>
+              <Route element={<Layout />}>
+                <Route path="/" element={<div>Home content</div>} />
+              </Route>
+            </Routes>
+          </MemoryRouter>
+        </ShopSearchProvider>
       </CartProvider>
     </AuthContext.Provider>
   );

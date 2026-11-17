@@ -132,15 +132,12 @@ const PRODUCT_STAT_COLUMNS = [
   { key: "unitsRequested", label: "Units requested" },
 ] as const;
 
-function RefreshButton({
-  label,
-  onClick,
-  disabled,
-}: {
+function RefreshButton(props: {
   label: string;
   onClick: () => void;
   disabled: boolean;
 }) {
+  const { label, onClick, disabled } = props;
   return (
     <IconButton
       aria-label={label}
@@ -154,15 +151,12 @@ function RefreshButton({
   );
 }
 
-function SectionHeading({
-  id,
-  title,
-  children,
-}: {
+function SectionHeading(props: {
   id?: string;
   title: string;
   children: ReactNode;
 }) {
+  const { id, title, children } = props;
   return (
     <Stack
       direction="row"

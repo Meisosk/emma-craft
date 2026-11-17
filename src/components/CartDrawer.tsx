@@ -12,14 +12,13 @@ import {
 } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import CloseIcon from "@mui/icons-material/Close";
-import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import ShoppingCartOutlinedIcon from "@mui/icons-material/ShoppingCartOutlined";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
+import CheckIcon from "@mui/icons-material/Check";
 import { useCart } from "../hooks/useCart";
-import { ConfirmDialog, QuantityPicker } from "sosk-ui-lib";
+import { ConfirmDialog, QuantityPicker, StatusPanel } from "sosk-ui-lib";
 import { CartItem, OrderCustomer, SubmittedOrderRequest } from "../types";
 import { MAX_QUANTITY } from "../lib/cart";
-import { PRODUCTS_SECTION_ID } from "../pages/WelcomePage";
+import { PRODUCTS_SECTION_ID } from "../lib/constants";
 import OrderRequestForm from "./OrderRequestForm";
 import { useTrackEvent } from "../hooks/useTrackEvent";
 import { ORDER_REQUEST_STARTED_EVENT } from "../lib/analytics";
@@ -45,7 +44,8 @@ const TITLES: Record<Step, string> = {
   sent: "Request sent",
 };
 
-export default function CartDrawer({ open, onClose }: CartDrawerProps) {
+export default function CartDrawer(props: CartDrawerProps) {
+  const { open, onClose } = props;
   const { items, count, total, setQuantity, remove, clear, refresh } = useCart();
   const trackEvent = useTrackEvent();
   const [pendingRemoval, setPendingRemoval] = useState<CartItem | null>(null);
@@ -97,7 +97,7 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
         slotProps={{
           paper: {
             "aria-labelledby": cartTitleId,
-            sx: { width: { xs: "100%", sm: 420 } },
+            sx: { width: { xs: "100%", sm: 440 } },
           },
         }}
       >
@@ -107,18 +107,13 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
             sx={{
               alignItems: "center",
               justifyContent: "space-between",
-              px: 3,
-              py: 2,
+              px: 2.5,
+              py: 1.5,
               borderBottom: 1,
               borderColor: "divider",
             }}
           >
-            <Typography
-              id={cartTitleId}
-              variant="h6"
-              component="h2"
-              sx={{ fontWeight: 700 }}
-            >
+            <Typography id={cartTitleId} variant="h4" component="h2">
               {TITLES[step]}
             </Typography>
             <IconButton aria-label="Close cart" onClick={handleClose} edge="end">
@@ -130,27 +125,31 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
             <Alert
               severity="warning"
               onClose={() => setNotice(null)}
-              sx={{ mx: 3, mt: 2 }}
+              sx={{ mx: 2.5, mt: 2 }}
             >
               {notice}
             </Alert>
           )}
 
           {step === "sent" && sent ? (
-            <Stack
-              spacing={1.5}
-              sx={{
-                flexGrow: 1,
-                alignItems: "center",
-                justifyContent: "center",
-                p: 3,
-                textAlign: "center",
-              }}
+            <StatusPanel
+              icon={<CheckIcon sx={{ fontSize: 32 }} />}
+              title={`Thanks, ${sent.name}!`}
+              titleVariant="h4"
+              iconBackground="background.tint"
+              sx={{ flexGrow: 1 }}
+              actions={
+                <Button
+                  component={RouterLink}
+                  to={`/#${PRODUCTS_SECTION_ID}`}
+                  onClick={handleClose}
+                  variant="contained"
+                  size="large"
+                >
+                  Continue shopping
+                </Button>
+              }
             >
-              <CheckCircleOutlineIcon
-                sx={{ fontSize: 56, color: "success.main" }}
-              />
-              <Typography variant="h6">Thanks, {sent.name}!</Typography>
               <Typography color="text.secondary">
                 Your order request is on its way to Emma. She'll be in touch at{" "}
                 <strong>{sent.email}</strong> to arrange payment and pickup.
@@ -162,44 +161,30 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
                     : `${sent.missingCount} items are no longer available, so they weren't included.`}
                 </Typography>
               )}
-              <Button
-                component={RouterLink}
-                to={`/#${PRODUCTS_SECTION_ID}`}
-                onClick={handleClose}
-                variant="outlined"
-                sx={{ mt: 1, borderRadius: 999, textTransform: "none" }}
-              >
-                Continue shopping
-              </Button>
-            </Stack>
+            </StatusPanel>
           ) : items.length === 0 ? (
-            <Stack
-              spacing={1}
-              sx={{
-                flexGrow: 1,
-                alignItems: "center",
-                justifyContent: "center",
-                p: 3,
-                textAlign: "center",
-              }}
+            <StatusPanel
+              icon={<ShoppingCartOutlinedIcon sx={{ fontSize: 30 }} />}
+              title="Your cart is empty"
+              titleVariant="h4"
+              iconBackground="background.tint"
+              sx={{ flexGrow: 1 }}
+              actions={
+                <Button
+                  component={RouterLink}
+                  to={`/#${PRODUCTS_SECTION_ID}`}
+                  onClick={onClose}
+                  variant="outlined"
+                  size="large"
+                >
+                  Browse products
+                </Button>
+              }
             >
-              <ShoppingCartOutlinedIcon
-                sx={{ fontSize: 48, color: "text.disabled" }}
-              />
-              <Typography variant="h6">Your cart is empty</Typography>
               <Typography color="text.secondary">
                 Add something you love from the shop.
               </Typography>
-              <Button
-                component={RouterLink}
-                to={`/#${PRODUCTS_SECTION_ID}`}
-                onClick={onClose}
-                variant="outlined"
-                sx={{ mt: 1, borderRadius: 999, textTransform: "none" }}
-              >
-                Browse products
-              </Button>
-            </Stack>
+            </StatusPanel>
           ) : step === "details" ? (
             <OrderRequestForm
               customer={customer}
@@ -213,14 +198,20 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
               <Stack
                 component="ul"
                 divider={<Divider component="li" aria-hidden />}
-                sx={{ flexGrow: 1, overflowY: "auto", listStyle: "none", m: 0, px: 3 }}
+                sx={{
+                  flexGrow: 1,
+                  overflowY: "auto",
+                  listStyle: "none",
+                  m: 0,
+                  px: 2.5,
+                }}
               >
                 {items.map((item) => (
                   <Stack
                     component="li"
                     key={item.productId}
                     direction="row"
-                    spacing={2}
+                    spacing={1.75}
                     sx={{ py: 2 }}
                   >
                     {item.image ? (
@@ -229,95 +220,127 @@ export default function CartDrawer({ open, onClose }: CartDrawerProps) {
                         src={item.image}
                         alt=""
                         sx={{
-                          width: 72,
-                          height: 72,
+                          width: 76,
+                          height: 76,
                           objectFit: "cover",
-                          borderRadius: 2,
+                          borderRadius: 1,
                           flexShrink: 0,
                         }}
                       />
                     ) : (
                       <Box
                         sx={{
-                          width: 72,
-                          height: 72,
-                          borderRadius: 2,
-                          bgcolor: "grey.100",
+                          width: 76,
+                          height: 76,
+                          borderRadius: 1,
+                          bgcolor: "background.tint",
                           flexShrink: 0,
                         }}
                       />
                     )}
-                    <Stack spacing={0.5} sx={{ flexGrow: 1, minWidth: 0 }}>
-                      <Link
-                        component={RouterLink}
-                        to={`/products/${item.productId}`}
-                        onClick={onClose}
-                        color="inherit"
-                        underline="hover"
-                        sx={{ fontWeight: 600 }}
+                    <Stack spacing={0.25} sx={{ flexGrow: 1, minWidth: 0 }}>
+                      <Stack
+                        direction="row"
+                        spacing={1.25}
+                        sx={{ justifyContent: "space-between" }}
                       >
-                        {item.name}
-                      </Link>
-                      {item.size && (
-                        <Typography variant="body2" color="text.secondary">
-                          Size: {item.size}
+                        <Link
+                          component={RouterLink}
+                          to={`/products/${item.productId}`}
+                          onClick={onClose}
+                          color="inherit"
+                          underline="hover"
+                          sx={{ fontWeight: 600, lineHeight: 1.3 }}
+                        >
+                          {item.name}
+                        </Link>
+                        <Typography sx={{ fontWeight: 700, lineHeight: 1.3 }}>
+                          ${(item.price * item.quantity).toFixed(2)}
                         </Typography>
-                      )}
+                      </Stack>
                       <Typography variant="body2" color="text.secondary">
-                        ${item.price.toFixed(2)} each
+                        {item.size && `${item.size} · `}${item.price.toFixed(2)}{" "}
+                        each
                       </Typography>
-                      <Box sx={{ pt: 0.5 }}>
+                      <Stack
+                        direction="row"
+                        sx={{
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          pt: 1,
+                        }}
+                      >
                         <QuantityPicker
                           size="small"
+                          shape="rounded"
                           max={MAX_QUANTITY}
                           label={`${item.name} quantity`}
                           value={item.quantity}
                           onChange={(quantity) =>
                             setQuantity(item.productId, quantity)
                           }
+                          sx={{
+                            borderColor: "inputBorder",
+                            bgcolor: "background.surface",
+                          }}
                         />
-                      </Box>
-                    </Stack>
-                    <Stack
-                      sx={{
-                        alignItems: "flex-end",
-                        justifyContent: "space-between",
-                      }}
-                    >
-                      <Typography sx={{ fontWeight: 600 }}>
-                        ${(item.price * item.quantity).toFixed(2)}
-                      </Typography>
-                      <IconButton
-                        size="small"
-                        edge="end"
-                        aria-label={`Remove ${item.name}`}
-                        onClick={() => setPendingRemoval(item)}
-                      >
-                        <DeleteOutlinedIcon fontSize="small" />
-                      </IconButton>
+                        <Button
+                          size="small"
+                          color="inherit"
+                          aria-label={`Remove ${item.name}`}
+                          onClick={() => setPendingRemoval(item)}
+                          sx={{
+                            color: "text.secondary",
+                            fontWeight: 400,
+                            letterSpacing: 0,
+                            textDecoration: "underline",
+                            textTransform: "none",
+                            textUnderlineOffset: 3,
+                            "&:hover": { textDecoration: "underline" },
+                          }}
+                        >
+                          Remove
+                        </Button>
+                      </Stack>
                     </Stack>
                   </Stack>
                 ))}
               </Stack>
               <Stack
-                spacing={2}
-                sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider" }}
+                spacing={1.5}
+                sx={{
+                  px: 2.5,
+                  py: 2,
+                  borderTop: 1,
+                  borderColor: "divider",
+                  bgcolor: "background.surface",
+                }}
               >
-                <Stack direction="row" sx={{ justifyContent: "space-between" }}>
-                  <Typography variant="h6">Total</Typography>
+                <Stack
+                  direction="row"
+                  sx={{ alignItems: "baseline", justifyContent: "space-between" }}
+                >
+                  <Typography variant="h6" component="span">
+                    Total
+                  </Typography>
                   <Typography
                     variant="h6"
+                    component="span"
                     data-testid="cart-total"
                     sx={{ fontWeight: 700 }}
                   >
                     ${total.toFixed(2)}
                   </Typography>
                 </Stack>
+                <Typography variant="body2" color="text.secondary">
+                  No payment online. Emma will contact you to arrange payment
+                  and pickup.
+                </Typography>
                 <Button
                   variant="contained"
                   size="large"
+                  fullWidth
                   onClick={handleProceed}
-                  sx={{ borderRadius: 999, textTransform: "none" }}
                 >
                   Proceed to order request
                 </Button>

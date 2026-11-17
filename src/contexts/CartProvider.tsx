@@ -4,7 +4,8 @@ import { clampQuantity, loadCart, saveCart, toCartItem } from "../lib/cart";
 import { getProductsByIds } from "../lib/products";
 import { CartContext } from "./CartContext";
 
-export function CartProvider({ children }: { children: ReactNode }) {
+export function CartProvider(props: { children: ReactNode }) {
+  const { children } = props;
   const [items, setItems] = useState<CartItem[]>(loadCart);
 
   useEffect(() => {

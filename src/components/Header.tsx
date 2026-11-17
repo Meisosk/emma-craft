@@ -1,10 +1,12 @@
-import { AppBar, Link, Toolbar } from "@mui/material";
+import { AppBar, Box, Container, Link, Stack } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
 import CartButton from "./CartButton";
+import ShopSearch from "./ShopSearch";
+import { BRAND_FONT } from "../theme/theme";
+import { CONTACT_SECTION_ID, SHOP_NAME, SHOP_TAGLINE } from "../lib/constants";
 
-export const SHOP_NAME = "Emma Craft";
-
-export default function Header() {
+export default function Header(props: { wide: boolean }) {
+  const { wide } = props;
   return (
     <AppBar
       component="header"
@@ -17,20 +19,75 @@ export default function Header() {
         borderColor: "divider",
       }}
     >
-      <Toolbar sx={{ gap: 2 }}>
+      <Container
+        maxWidth="lg"
+        sx={{
+          display: "grid",
+          gridTemplateColumns: wide ? "1fr auto 1fr" : "1fr auto",
+          alignItems: "center",
+          columnGap: 2.5,
+          py: wide ? 2.5 : 1.5,
+        }}
+      >
+        {wide && <ShopSearch sx={{ maxWidth: 320 }} />}
         <Link
           component={RouterLink}
           to="/"
-          variant="h6"
           color="inherit"
           underline="none"
-          noWrap
-          sx={{ fontWeight: 700, flexGrow: 1, minWidth: 0 }}
+          sx={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: wide ? "center" : "flex-start",
+            minWidth: 0,
+          }}
         >
-          {SHOP_NAME}
+          <Box
+            component="span"
+            sx={{
+              fontFamily: BRAND_FONT,
+              fontStyle: "italic",
+              fontWeight: 600,
+              fontSize: "clamp(1.875rem, 3.8vw, 2.5rem)",
+              lineHeight: 1,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {SHOP_NAME}
+          </Box>
+          <Box
+            component="span"
+            aria-hidden
+            sx={{
+              mt: 0.5,
+              color: "text.secondary",
+              fontSize: 11,
+              letterSpacing: "0.24em",
+              textTransform: "uppercase",
+            }}
+          >
+            {SHOP_TAGLINE}
+          </Box>
         </Link>
-        <CartButton />
-      </Toolbar>
+        <Stack
+          direction="row"
+          spacing={2.5}
+          sx={{ alignItems: "center", justifyContent: "flex-end" }}
+        >
+          {wide && (
+            <Link
+              component={RouterLink}
+              to={`/#${CONTACT_SECTION_ID}`}
+              color="inherit"
+              underline="hover"
+              sx={{ fontWeight: 600 }}
+            >
+              Contact
+            </Link>
+          )}
+          <CartButton />
+        </Stack>
+      </Container>
     </AppBar>
   );
 }

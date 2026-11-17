@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import { AuthContext } from "../../contexts/AuthContext";
 import type { AuthContextValue } from "../../contexts/AuthContext";
 import { CartProvider } from "../../contexts/CartProvider";
+import { ShopSearchProvider } from "../../contexts/ShopSearchProvider";
 import ProductCard from "../../components/ProductCard";
 import AddToCart from "../../components/AddToCart";
 import CartDrawer from "../../components/CartDrawer";
@@ -57,7 +58,9 @@ function renderWithProviders(ui: ReactNode) {
   render(
     <MemoryRouter>
       <AuthContext.Provider value={auth}>
-        <CartProvider>{ui}</CartProvider>
+        <CartProvider>
+          <ShopSearchProvider>{ui}</ShopSearchProvider>
+        </CartProvider>
       </AuthContext.Provider>
     </MemoryRouter>
   );

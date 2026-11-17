@@ -1,11 +1,12 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Routes, Route } from "react-router-dom";
 import type { User } from "@supabase/supabase-js";
 import { AuthContext } from "../../contexts/AuthContext";
 import type { AuthContextValue } from "../../contexts/AuthContext";
 import ProductCard from "../../components/ProductCard";
+import { CartProvider } from "../../contexts/CartProvider";
 import type { Product } from "../../types";
 
 vi.mock("@supabase/supabase-js", () => ({
@@ -48,12 +49,22 @@ function renderCard(onDelete = vi.fn().mockResolvedValue(undefined)) {
   render(
     <MemoryRouter>
       <AuthContext.Provider value={auth}>
-        <ProductCard
-          product={product}
-          existingTags={[]}
-          onEdit={vi.fn().mockResolvedValue(undefined)}
-          onDelete={onDelete}
-        />
+        <CartProvider>
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <ProductCard
+                  product={product}
+                  existingTags={[]}
+                  onEdit={vi.fn().mockResolvedValue(undefined)}
+                  onDelete={onDelete}
+                />
+              }
+            />
+            <Route path="/products/:id" element={<div>Details page</div>} />
+          </Routes>
+        </CartProvider>
       </AuthContext.Provider>
     </MemoryRouter>
   );
@@ -62,6 +73,49 @@ function renderCard(onDelete = vi.fn().mockResolvedValue(undefined)) {
 
 const deleteDialog = () =>
   screen.queryByRole("dialog", { name: "Delete Product" });
+
+const savedCart = () =>
+  JSON.parse(localStorage.getItem("emma-craft-cart") ?? "[]");
+
+beforeEach(() => localStorage.clear());
+
+describe("ProductCard", () => {
+  it("opens the product when the card is clicked", async () => {
+    renderCard();
+
+    await userEvent.click(screen.getByText("Widget"));
+
+    expect(screen.getByText("Details page")).toBeInTheDocument();
+  });
+
+  it("opens the product from the keyboard", async () => {
+    renderCard();
+
+    const open = screen.getByRole("button", { name: "Widget" });
+    open.focus();
+    await userEvent.keyboard("{Enter}");
+
+    expect(screen.getByText("Details page")).toBeInTheDocument();
+  });
+
+  it("adds one to the cart without opening the product", async () => {
+    renderCard();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add to cart: Widget" })
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Added: Widget" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Details page")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(savedCart()).toEqual([
+        expect.objectContaining({ productId: "7", quantity: 1 }),
+      ])
+    );
+  });
+});
 
 describe("ProductCard delete", () => {
   it("deletes only after confirming", async () => {

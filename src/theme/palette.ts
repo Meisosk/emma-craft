@@ -19,12 +19,21 @@ export const palette = {
       background: {
         default: "#edecec",
         paper: "#FFFDFC",
+        tint: "#F7EEE8",
+        surface: "#FFFFFF",
       },
       text: {
         primary: "#4D3B33",
-        secondary: "#8F8179",
+        secondary: "#75665E",
       },
-      divider: "#F0E6E0",
+      divider: "#EADDD5",
+      inputBorder: "#D9C8BF",
+      footer: {
+        background: "#4D3B33",
+        heading: "#FFFFFF",
+        text: "rgba(255, 255, 255, 0.82)",
+        divider: "rgba(255, 255, 255, 0.16)",
+      },
       action: {
         hover: "#F7EEE8",
       },
