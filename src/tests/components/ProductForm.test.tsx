@@ -202,6 +202,44 @@ describe("ProductForm", () => {
     expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("imageFile");
   });
 
+  it("shows an error and keeps the form filled in when saving fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const onSubmit = vi.fn().mockRejectedValueOnce(new Error("db down"));
+
+    render(<ProductForm onSubmit={onSubmit} />);
+
+    await fillRequired();
+    await userEvent.click(screen.getByRole("button", { name: "Save product" }));
+
+    expect(
+      await screen.findByText(
+        "Sorry, the product couldn't be saved. Please try again in a moment."
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Product name")).toHaveValue("Widget");
+    expect(screen.getByRole("button", { name: "Save product" })).toBeEnabled();
+  });
+
+  it("clears the error when saving again succeeds", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const onSubmit = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("db down"))
+      .mockResolvedValueOnce(undefined);
+
+    render(<ProductForm onSubmit={onSubmit} />);
+
+    await fillRequired();
+    const save = screen.getByRole("button", { name: "Save product" });
+    await userEvent.click(save);
+    await screen.findByText(/couldn't be saved/);
+
+    await userEvent.click(save);
+
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/couldn't be saved/)).not.toBeInTheDocument();
+  });
+
   it("calls onCancel", async () => {
     const onCancel = vi.fn();
 

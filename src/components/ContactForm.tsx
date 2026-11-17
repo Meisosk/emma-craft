@@ -1,11 +1,13 @@
-import { Box, Stack, Typography } from "@mui/material";
-import { alpha } from "@mui/material/styles";
-import PhoneIcon from "@mui/icons-material/Phone";
-import EmailIcon from "@mui/icons-material/Email";
+import { Box, Container, Link, Typography } from "@mui/material";
 import emailjs from "@emailjs/browser";
-import { ContactForm, ContactFormData } from "sosk-ui-lib";
+import { ContactForm, ContactFormData, DetailList } from "sosk-ui-lib";
 import { trackEvent } from "../hooks/useTrackEvent";
 import { CONTACT_MESSAGE_SENT_EVENT } from "../lib/analytics";
+import {
+  CONTACT_EMAIL,
+  CONTACT_PHONE,
+  CONTACT_SECTION_ID,
+} from "../lib/constants";
 
 const SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
 const TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
@@ -28,52 +30,53 @@ const handleContactSubmit = (data: ContactFormData) =>
 
 export default function ContactSection() {
   return (
-    <Box
-      id="contact"
-      sx={(theme) => ({
-        display: "flex",
-        flexDirection: { xs: "column", sm: "row" },
-        gap: 4,
-        borderRadius: 2,
-        p: { xs: 3, sm: 4 },
-        background: `linear-gradient(to bottom, ${alpha(
-          theme.palette.primary.main,
-          0.25
-        )}, ${alpha(theme.palette.secondary.main, 0.45)})`,
-        boxShadow: `5px 5px 250px ${alpha(theme.palette.primary.main, 0.22)}`,
-      })}
+    <Container
+      component="section"
+      id={CONTACT_SECTION_ID}
+      maxWidth="lg"
+      sx={{
+        display: "grid",
+        gridTemplateColumns: { md: "1fr 1fr" },
+        gap: { xs: 3.5, md: 7 },
+        py: { xs: 6, md: 8 },
+      }}
     >
-      <Box sx={{ flex: 1 }}>
-        <Typography variant="h4" sx={{ fontWeight: "bold" }} gutterBottom>
-          Contact Us
+      <Box>
+        <Typography variant="h3" component="h2">
+          Contact me
         </Typography>
-        <Typography variant="body1" sx={{ mb: 3, color: "text.primary" }}>
-          Have a question about a product, want to place an order, or need
-          assistance? Send us a message and we'll get back to you as soon as
-          possible. We also accept custom order inquiries and can arrange
-          payment and pickup in person.
+        <Typography
+          color="text.secondary"
+          sx={{ mt: 1.25, maxWidth: "44ch" }}
+        >
+          Questions, orders and custom requests are all welcome. I'll get back
+          to you as soon as I can.
         </Typography>
-        <Stack spacing={2}>
-          <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
-            <PhoneIcon sx={{ color: "primary.main" }} />
-            <Typography>(240)-676-0834</Typography>
-          </Stack>
-          <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
-            <EmailIcon sx={{ color: "primary.main" }} />
-            <Typography
-              component="a"
-              href="mailto:Emma.r.loshin@gmail.com"
-              sx={{ color: "primary.main" }}
-            >
-              Emma.r.loshin@gmail.com
-            </Typography>
-          </Stack>
-        </Stack>
+        <DetailList
+          items={[
+            { label: "Phone", value: CONTACT_PHONE },
+            {
+              label: "Email",
+              value: (
+                <Link href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</Link>
+              ),
+            },
+          ]}
+          sx={{ mt: 2.25 }}
+        />
       </Box>
 
-      <Box sx={{ flex: 1 }}>
+      <Box
+        sx={{
+          p: 3,
+          border: 1,
+          borderColor: "divider",
+          borderRadius: 1,
+          bgcolor: "background.surface",
+        }}
+      >
         <ContactForm onSubmit={handleContactSubmit} />
       </Box>
-    </Box>
+    </Container>
   );
 }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  Alert,
   Box,
   Stack,
   Button,
@@ -43,13 +44,14 @@ const emptyValues: ProductFormValues = {
   isActive: true,
 };
 
-export function ProductForm({
-  initialValues,
-  existingTags = [],
-  onSubmit,
-  onCancel,
-  submitLabel = "Save product",
-}: ProductFormProps) {
+export function ProductForm(props: ProductFormProps) {
+  const {
+    initialValues,
+    existingTags = [],
+    onSubmit,
+    onCancel,
+    submitLabel = "Save product",
+  } = props;
   const [values, setValues] = useState<ProductFormValues>({
     ...emptyValues,
     ...initialValues,
@@ -58,6 +60,7 @@ export function ProductForm({
     Partial<Record<keyof ProductFormValues, string>>
   >({});
   const [submitting, setSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const setField = <K extends keyof ProductFormValues>(
     key: K,
@@ -84,6 +87,7 @@ export function ProductForm({
     if (!validate()) return;
 
     setSubmitting(true);
+    setSaveError(null);
     try {
       const payload: ProductPayload = {
         name: values.name,
@@ -99,6 +103,11 @@ export function ProductForm({
         saleCount: 0,
       };
       await onSubmit(payload);
+    } catch (err) {
+      console.error("Failed to save product:", err);
+      setSaveError(
+        "Sorry, the product couldn't be saved. Please try again in a moment."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -210,6 +219,8 @@ export function ProductForm({
             }
             label="Active (visible in store)"
           />
+
+          {saveError && <Alert severity="error">{saveError}</Alert>}
         </Stack>
       </Box>
       <Stack

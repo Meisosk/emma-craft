@@ -9,7 +9,8 @@ interface StatusChipProps {
   onChange: (status: OrderStatus) => void;
 }
 
-export default function StatusChip({ status, onChange }: StatusChipProps) {
+export default function StatusChip(props: StatusChipProps) {
+  const { status, onChange } = props;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const current = statusOption(status);
 

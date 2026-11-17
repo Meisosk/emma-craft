@@ -81,6 +81,7 @@ afterEach(() => window.scrollTo(0, 0));
 describe("useScrollRestoration", () => {
   it("opens a new page at the top", async () => {
     renderSite();
+    await bannerLoaded();
     await scrollTo(1200);
 
     await userEvent.click(screen.getByRole("link", { name: "Open details" }));
@@ -109,6 +110,7 @@ describe("useScrollRestoration", () => {
     await userEvent.click(screen.getByRole("link", { name: "Open details" }));
     await waitFor(() => expect(window.scrollY).toBe(0));
     await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    await bannerLoaded();
     await waitFor(() => expect(window.scrollY).toBe(1200));
 
     window.dispatchEvent(new WheelEvent("wheel"));
@@ -120,6 +122,7 @@ describe("useScrollRestoration", () => {
 
   it("returns to the same spot when going back", async () => {
     renderSite();
+    await bannerLoaded();
     await scrollTo(1200);
     await userEvent.click(screen.getByRole("link", { name: "Open details" }));
     await waitFor(() => expect(window.scrollY).toBe(0));
@@ -132,6 +135,7 @@ describe("useScrollRestoration", () => {
 
   it("opens the page at the top when it's reached by a new link rather than going back", async () => {
     renderSite();
+    await bannerLoaded();
     await scrollTo(1200);
     await userEvent.click(screen.getByRole("link", { name: "Open details" }));
     await waitFor(() => expect(window.scrollY).toBe(0));

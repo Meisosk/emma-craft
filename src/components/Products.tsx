@@ -5,29 +5,27 @@ import {
   Button,
   Checkbox,
   Chip,
-  IconButton,
-  InputAdornment,
   ListItemIcon,
   ListSubheader,
   Menu,
   MenuItem,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import SearchIcon from "@mui/icons-material/Search";
-import CloseIcon from "@mui/icons-material/Close";
 import CheckIcon from "@mui/icons-material/Check";
 import TuneIcon from "@mui/icons-material/Tune";
-import { ItemGrid } from "sosk-ui-lib";
+import { ItemGrid, MediaCardSkeleton, StatusPanel } from "sosk-ui-lib";
 import { useProducts } from "../hooks/useProducts";
 import { useAuth } from "../hooks/useAuth";
+import { useShopSearch } from "../hooks/useShopSearch";
 import { Product, ProductInput } from "../types";
 import ProductCard from "./ProductCard";
 import ProductForm from "./ProductForm";
 import { useTrackEvent } from "../hooks/useTrackEvent";
 import { TAG_FILTER_EVENT } from "../lib/analytics";
+import { PRODUCT_GRID } from "../lib/constants";
 
 export interface ProductsViewProps {
   products: Product[];
@@ -61,14 +59,16 @@ const SORT_OPTIONS: SortOptionItem[] = [
   { value: "price-desc", label: "Price (High to Low)" },
 ];
 
-const pillButtonSx = {
-  borderRadius: 999,
+const toolbarButtonSx = {
+  minHeight: 40,
   textTransform: "none",
-  borderColor: "divider",
+  letterSpacing: 0,
+  fontWeight: 600,
+  borderColor: "inputBorder",
   color: "text.primary",
-  px: 2,
+  bgcolor: "background.surface",
   whiteSpace: "nowrap",
-  "&:hover": { borderColor: "text.primary", bgcolor: "transparent" },
+  "&:hover": { borderColor: "text.primary", bgcolor: "background.surface" },
 } as const;
 
 function sortProducts(products: Product[], sortBy: SortOption): Product[] {
@@ -111,18 +111,11 @@ function filterProducts(
   );
 }
 
-export function ProductsView({
-  products,
-  loading,
-  error,
-  isAdmin,
-  add,
-  edit,
-  remove,
-}: ProductsViewProps) {
+export function ProductsView(props: ProductsViewProps) {
+  const { products, loading, error, isAdmin, add, edit, remove } = props;
   const trackEvent = useTrackEvent();
+  const { search, setSearch } = useShopSearch();
   const [sortBy, setSortBy] = useState<SortOption>("name-asc");
-  const [search, setSearch] = useState("");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tagMenuAnchor, setTagMenuAnchor] = useState<HTMLElement | null>(null);
   const [sortMenuAnchor, setSortMenuAnchor] = useState<HTMLElement | null>(
@@ -163,111 +156,91 @@ export function ProductsView({
       items={sortedProducts}
       loading={loading}
       getItemKey={(product) => product.id}
+      margin={0}
+      {...PRODUCT_GRID}
+      renderSkeleton={() => (
+        <MediaCardSkeleton
+          variant="outlined"
+          density="compact"
+          imageAspectRatio="1 / 1"
+        />
+      )}
       header={
         <Stack spacing={2}>
           <Stack
-            direction={{ xs: "column-reverse", md: "row" }}
-            spacing={2}
+            direction="row"
+            useFlexGap
             sx={{
+              flexWrap: "wrap",
+              alignItems: "center",
               justifyContent: "space-between",
-              alignItems: { md: "center" },
-              pb: 2,
+              gap: 1.5,
+              pb: 1.75,
               borderBottom: 1,
               borderColor: "divider",
             }}
           >
-            <Typography variant="body2" color="text.secondary">
-              {loading
-                ? "Loading products…"
-                : isFiltered
-                ? `${sortedProducts.length} of ${products.length} products`
-                : `${products.length} products`}
+            <Typography variant="h3" component="h2">
+              All products
             </Typography>
 
             <Stack
-              direction={{ xs: "column", sm: "row" }}
-              spacing={1.5}
-              sx={{ alignItems: { sm: "center" } }}
+              direction="row"
+              useFlexGap
+              sx={{ flexWrap: "wrap", alignItems: "center", gap: 1.5 }}
             >
-              <TextField
-                placeholder="Search products"
-                size="small"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                sx={{
-                  width: { xs: "100%", sm: 280 },
-                  "& .MuiOutlinedInput-root": {
-                    borderRadius: 999,
-                    bgcolor: "background.paper",
-                  },
-                }}
-                slotProps={{
-                  htmlInput: { "aria-label": "Search products" },
-                  input: {
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <SearchIcon fontSize="small" color="action" />
-                      </InputAdornment>
-                    ),
-                    endAdornment: search && (
-                      <InputAdornment position="end">
-                        <IconButton
-                          size="small"
-                          aria-label="Clear search"
-                          onClick={() => setSearch("")}
-                          edge="end"
-                        >
-                          <CloseIcon fontSize="small" />
-                        </IconButton>
-                      </InputAdornment>
-                    ),
-                  },
-                }}
-              />
+              <Typography variant="body2" color="text.secondary">
+                {loading
+                  ? "Loading products…"
+                  : isFiltered
+                  ? `${sortedProducts.length} of ${products.length} products`
+                  : `${products.length} products`}
+              </Typography>
 
-              <Stack direction="row" spacing={1.5}>
-                <Button
-                  variant="outlined"
-                  aria-label="Filter by tag"
-                  startIcon={<TuneIcon fontSize="small" />}
-                  onClick={(e) => setTagMenuAnchor(e.currentTarget)}
-                  disabled={existingTags.length === 0}
-                  sx={{ ...pillButtonSx, flex: { xs: 1, sm: "none" } }}
-                >
-                  Filter
-                  {selectedTags.length > 0 && (
-                    <Box
-                      component="span"
-                      sx={{
-                        ml: 1,
-                        minWidth: 20,
-                        height: 20,
-                        px: 0.75,
-                        borderRadius: 999,
-                        bgcolor: "primary.main",
-                        color: "primary.contrastText",
-                        fontSize: 12,
-                        lineHeight: "20px",
-                        textAlign: "center",
-                      }}
-                    >
-                      {selectedTags.length}
-                    </Box>
-                  )}
-                </Button>
-
-                <Button
-                  variant="outlined"
-                  endIcon={<KeyboardArrowDownIcon fontSize="small" />}
-                  onClick={(e) => setSortMenuAnchor(e.currentTarget)}
-                  sx={{ ...pillButtonSx, flex: { xs: 1, sm: "none" } }}
-                >
-                  <Box component="span" sx={{ color: "text.secondary", mr: 0.5 }}>
-                    Sort:
+              <Button
+                variant="outlined"
+                aria-label="Filter by tag"
+                startIcon={<TuneIcon fontSize="small" />}
+                onClick={(e) => setTagMenuAnchor(e.currentTarget)}
+                disabled={existingTags.length === 0}
+                sx={toolbarButtonSx}
+              >
+                Filter
+                {selectedTags.length > 0 && (
+                  <Box
+                    component="span"
+                    sx={{
+                      ml: 1,
+                      minWidth: 20,
+                      height: 20,
+                      px: 0.75,
+                      borderRadius: 999,
+                      bgcolor: "primary.main",
+                      color: "primary.contrastText",
+                      fontSize: 12,
+                      lineHeight: "20px",
+                      textAlign: "center",
+                    }}
+                  >
+                    {selectedTags.length}
                   </Box>
-                  {selectedSort.label}
-                </Button>
-              </Stack>
+                )}
+              </Button>
+
+              <Button
+                variant="outlined"
+                endIcon={<KeyboardArrowDownIcon fontSize="small" />}
+                onClick={(e) => setSortMenuAnchor(e.currentTarget)}
+                sx={toolbarButtonSx}
+              >
+                <Box
+                  component="span"
+                  sx={{ color: "text.secondary", fontWeight: 400, mr: 0.5 }}
+                >
+                  Sort:
+                </Box>
+                {selectedSort.label}
+              </Button>
             </Stack>
           </Stack>
 
@@ -275,7 +248,7 @@ export function ProductsView({
             anchorEl={tagMenuAnchor}
             open={Boolean(tagMenuAnchor)}
             onClose={() => setTagMenuAnchor(null)}
-            slotProps={{ paper: { sx: { minWidth: 220, borderRadius: 2 } } }}
+            slotProps={{ paper: { sx: { minWidth: 220 } } }}
           >
             <ListSubheader sx={{ lineHeight: "36px" }}>Filter by tag</ListSubheader>
             {existingTags.map((tag) => {
@@ -306,7 +279,7 @@ export function ProductsView({
             onClose={() => setSortMenuAnchor(null)}
             anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
             transformOrigin={{ vertical: "top", horizontal: "right" }}
-            slotProps={{ paper: { sx: { minWidth: 220, borderRadius: 2 } } }}
+            slotProps={{ paper: { sx: { minWidth: 220 } } }}
           >
             {SORT_OPTIONS.map((option) => (
               <MenuItem
@@ -350,7 +323,12 @@ export function ProductsView({
               <Button
                 size="small"
                 onClick={clearFilters}
-                sx={{ textTransform: "none", color: "text.secondary" }}
+                sx={{
+                  textTransform: "none",
+                  letterSpacing: 0,
+                  fontWeight: 400,
+                  color: "text.secondary",
+                }}
               >
                 Clear all
               </Button>
@@ -358,20 +336,22 @@ export function ProductsView({
           )}
 
           {!loading && isFiltered && sortedProducts.length === 0 && (
-            <Stack spacing={1} sx={{ alignItems: "center", py: 8 }}>
-              <SearchIcon sx={{ fontSize: 40, color: "text.disabled" }} />
-              <Typography variant="h6">No products found</Typography>
+            <StatusPanel
+              icon={<SearchIcon sx={{ fontSize: 30 }} />}
+              title="No products found"
+              titleVariant="h4"
+              iconBackground="background.tint"
+              sx={{ py: 8 }}
+              actions={
+                <Button variant="outlined" size="large" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              }
+            >
               <Typography color="text.secondary">
                 Try a different search or remove some filters.
               </Typography>
-              <Button
-                variant="outlined"
-                onClick={clearFilters}
-                sx={{ ...pillButtonSx, mt: 1 }}
-              >
-                Clear filters
-              </Button>
-            </Stack>
+            </StatusPanel>
           )}
         </Stack>
       }

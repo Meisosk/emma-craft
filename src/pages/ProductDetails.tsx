@@ -1,19 +1,70 @@
+import { useMemo } from "react";
 import { useParams, Link, useLocation, useNavigate } from "react-router";
 import {
   Alert,
   Box,
-  Button,
-  Chip,
-  Grid,
+  Breadcrumbs,
+  Container,
+  Link as MuiLink,
   Skeleton,
   Stack,
   Typography,
 } from "@mui/material";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import { DetailList, ItemGrid } from "sosk-ui-lib";
 import { useProduct } from "../hooks/useProduct";
+import { useProducts } from "../hooks/useProducts";
 import HiddenChip from "../components/HiddenChip";
 import AddToCart from "../components/AddToCart";
+import ProductCard from "../components/ProductCard";
+import { PRODUCT_GRID } from "../lib/constants";
 import { useTrackPageView } from "../hooks/useTrackPageView";
+import { pickRelatedProducts } from "../lib/relatedProducts";
+import { Product } from "../types";
+import NotFound from "./NotFound";
+
+const photoSx = {
+  width: "100%",
+  aspectRatio: "1 / 1",
+  border: 1,
+  borderColor: "divider",
+  borderRadius: 1,
+} as const;
+
+const twoColumnSx = {
+  display: "grid",
+  gridTemplateColumns: { md: "1fr 1fr" },
+  gap: { xs: 3.5, md: 7 },
+} as const;
+
+function RelatedProducts(props: { product: Product }) {
+  const { product } = props;
+  const { products } = useProducts();
+  const related = useMemo(
+    () => pickRelatedProducts(product, products),
+    [product, products]
+  );
+
+  if (related.length === 0) return null;
+
+  return (
+    <Box component="section" sx={{ mt: { xs: 6, md: 8 } }}>
+      <ItemGrid<Product>
+        items={related}
+        getItemKey={(item) => item.id}
+        margin={0}
+        {...PRODUCT_GRID}
+        header={
+          <Typography variant="h3" component="h2">
+            You may also like
+          </Typography>
+        }
+        renderItem={(item) => (
+          <ProductCard product={item} fromProductList={false} />
+        )}
+      />
+    </Box>
+  );
+}
 
 export default function ProductDetails() {
   const { id } = useParams<{ id: string }>();
@@ -23,123 +74,138 @@ export default function ProductDetails() {
   useTrackPageView("/products");
   const location = useLocation();
   const navigate = useNavigate();
-  const cameFromShop = !!(location.state as { fromShop?: boolean } | null)
-    ?.fromShop;
+  const cameFromProductList = !!(
+    location.state as { fromProductList?: boolean } | null
+  )?.fromProductList;
+
+  if (!loading && !error && !product) return <NotFound fullScreen={false} />;
 
   return (
-    <Box sx={{ m: { xs: 3, lg: 8 } }}>
-      <Button
-        component={Link}
-        to="/"
-        onClick={(e) => {
-          if (!cameFromShop) return;
-          e.preventDefault();
-          navigate(-1);
-        }}
-        startIcon={<ArrowBackIcon />}
-        sx={{ mb: 3 }}
+    <Container maxWidth="lg" sx={{ pt: 2, pb: { xs: 6, md: 8 } }}>
+      <Breadcrumbs
+        aria-label="Breadcrumb"
+        sx={{ mb: { xs: 2.5, md: 3.5 }, fontSize: 14 }}
       >
-        Back to products
-      </Button>
+        <MuiLink
+          component={Link}
+          to="/"
+          color="inherit"
+          underline="hover"
+          onClick={(e) => {
+            if (!cameFromProductList) return;
+            e.preventDefault();
+            navigate(-1);
+          }}
+        >
+          Home
+        </MuiLink>
+        {product && (
+          <Typography
+            aria-current="page"
+            sx={{ color: "text.primary", fontSize: "inherit" }}
+          >
+            {product.name}
+          </Typography>
+        )}
+      </Breadcrumbs>
 
       {loading ? (
-        <Grid container spacing={4}>
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Skeleton variant="rounded" height={450} sx={{ borderRadius: 4 }} />
-          </Grid>
-          <Grid size={{ xs: 12, md: 6 }}>
+        <Box sx={twoColumnSx}>
+          <Skeleton variant="rounded" sx={{ ...photoSx, height: "auto" }} />
+          <Box>
             <Skeleton width="60%" height={48} />
             <Skeleton width="30%" height={40} />
             <Skeleton height={120} />
-          </Grid>
-        </Grid>
+          </Box>
+        </Box>
       ) : error ? (
         <Alert severity="error">{error}</Alert>
-      ) : !product ? (
-        <Alert severity="info">That product couldn't be found.</Alert>
-      ) : (
-        <Grid container spacing={4}>
-          <Grid size={{ xs: 12, md: 6 }}>
+      ) : !product ? null : (
+        <>
+          <Box sx={twoColumnSx}>
             {product.image ? (
               <Box
                 component="img"
                 src={product.image}
                 alt={product.name}
                 sx={{
-                  width: "100%",
-                  maxHeight: 600,
+                  ...photoSx,
                   objectFit: "cover",
-                  borderRadius: 4,
-                  bgcolor: "background.default",
+                  bgcolor: "background.tint",
                 }}
               />
             ) : (
               <Box
                 sx={{
-                  height: 450,
+                  ...photoSx,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  bgcolor: "grey.100",
+                  bgcolor: "background.tint",
                   color: "text.secondary",
-                  borderRadius: 4,
                 }}
               >
                 <Typography>No Image Available</Typography>
               </Box>
             )}
-          </Grid>
 
-          <Grid size={{ xs: 12, md: 6 }}>
-            <Stack spacing={2}>
-              <Typography variant="h4" sx={{ fontWeight: 600 }}>
-                {product.name}
-              </Typography>
+            <Stack spacing={1.75}>
+              <Box>
+                {product.tags.length > 0 && (
+                  <Typography
+                    sx={{
+                      mb: 1,
+                      color: "primary.main",
+                      fontSize: 13,
+                      fontWeight: 700,
+                      letterSpacing: "0.14em",
+                      textTransform: "uppercase",
+                    }}
+                  >
+                    {product.tags.join(" · ")}
+                  </Typography>
+                )}
+                <Typography variant="h2" component="h1">
+                  {product.name}
+                </Typography>
+              </Box>
               <Typography
-                variant="h5"
-                sx={{ fontWeight: 700, color: "primary.main" }}
+                sx={{ color: "primary.main", fontSize: 26, fontWeight: 700 }}
               >
                 ${product.price.toFixed(2)}
               </Typography>
-              {product.size && (
-                <Typography color="text.secondary">
-                  Size: {product.size}
-                </Typography>
+              {!product.isActive && (
+                <Box>
+                  <HiddenChip />
+                </Box>
               )}
-              {(!product.isActive || product.tags.length > 0) && (
-                <Stack
-                  direction="row"
-                  spacing={1}
-                  useFlexGap
-                  sx={{ flexWrap: "wrap" }}
-                >
-                  {!product.isActive && <HiddenChip />}
-                  {product.tags.map((tag) => (
-                    <Chip
-                      key={tag}
-                      label={tag}
-                      size="small"
-                      color="secondary"
-                      variant="outlined"
-                    />
-                  ))}
-                </Stack>
-              )}
-              <Box sx={{ py: 1 }}>
-                <AddToCart product={product} />
-              </Box>
               {product.description && (
-                <Typography
-                  color="text.secondary"
-                  sx={{ whiteSpace: "pre-line" }}
-                >
+                <Typography sx={{ maxWidth: "56ch", whiteSpace: "pre-line" }}>
                   {product.description}
                 </Typography>
               )}
+              <DetailList
+                items={
+                  product.size ? [{ label: "Size", value: product.size }] : []
+                }
+                sx={{
+                  py: 1.75,
+                  borderBlock: 1,
+                  borderColor: "divider",
+                  fontSize: 15,
+                }}
+              />
+              <AddToCart key={product.id} product={product} />
+              <Typography variant="body2" color="text.secondary">
+                Nothing is paid online. Emma will be in touch to arrange payment
+                and pickup.
+              </Typography>
             </Stack>
-          </Grid>
-        </Grid>
+          </Box>
+
+          <RelatedProducts product={product} />
+        </>
       )}
-    </Box>
+    </Container>
   );
 }

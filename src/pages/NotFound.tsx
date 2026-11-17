@@ -1,7 +1,8 @@
 import { Box, Typography, Button, Stack } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 
-export default function NotFound() {
+export default function NotFound(props: { fullScreen?: boolean }) {
+  const { fullScreen = true } = props;
   const navigate = useNavigate();
 
   return (
@@ -11,11 +12,19 @@ export default function NotFound() {
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        minHeight: "100vh",
+        minHeight: fullScreen ? "100vh" : "auto",
         textAlign: "center",
         px: 2,
+        py: fullScreen ? 4 : { xs: 6, md: 8 },
+        bgcolor: "background.paper",
       }}
     >
+      <Box
+        component="img"
+        src="/undraw_painting-the-room_xuf4.svg"
+        alt=""
+        sx={{ width: "100%", maxWidth: 420, height: "auto", mb: 3 }}
+      />
       <Typography variant="h1" sx={{ fontSize: "4rem", fontWeight: 700 }}>
         404
       </Typography>

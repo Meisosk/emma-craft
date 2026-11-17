@@ -4,8 +4,8 @@ import { getProduct } from "../lib/products";
 import { Product } from "../types";
 import { DB_ERROR } from "../lib/dbError";
 
-// PostgREST code for .single() matching zero rows.
-const NOT_FOUND_CODE = "PGRST116";
+// No matching row, or an id that isn't a valid product id format.
+const NOT_FOUND_CODES = ["PGRST116", "22P02"];
 
 export function useProduct(id: string | undefined) {
   // ProductCard passes the product it already loaded through router state.
@@ -38,8 +38,8 @@ export function useProduct(id: string | undefined) {
       .catch((err) => {
         if (cancelled) return;
         setProduct(null);
-        if (err?.code === NOT_FOUND_CODE) {
-          // No error, so the page shows its "couldn't be found" message.
+        if (NOT_FOUND_CODES.includes(err?.code)) {
+          // No error, so the page shows the not-found page.
           setError(null);
         } else {
           console.error(err);
