@@ -2,16 +2,19 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
   optimizeDeps: {
-    exclude: ["sosk-ui-lib"],
+    exclude: mode === "test" ? [] : ["sosk-ui-lib"],
     include: [
       "react-dom/client",
       "@mui/material/styles",
       "recharts",
       "@emotion/styled",
       "@emotion/react",
+      "@mui/icons-material/EditOutlined",
+      "@mui/icons-material/FavoriteBorder",
+      "@mui/icons-material/StorefrontOutlined",
     ],
   },
   resolve: {
@@ -23,4 +26,4 @@ export default defineConfig({
       "@mui/material",
     ],
   },
-});
+}));
