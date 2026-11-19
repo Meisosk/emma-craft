@@ -1,11 +1,17 @@
+import { lstatSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+
+const uiLibLinked =
+  lstatSync(new URL("./node_modules/sosk-ui-lib", import.meta.url), {
+    throwIfNoEntry: false,
+  })?.isSymbolicLink() ?? false;
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
   optimizeDeps: {
-    exclude: mode === "test" ? [] : ["sosk-ui-lib"],
+    exclude: mode !== "test" && uiLibLinked ? ["sosk-ui-lib"] : [],
     include: [
       "react-dom/client",
       "@mui/material/styles",

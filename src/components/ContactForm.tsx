@@ -1,32 +1,18 @@
 import { Box, Container, Link, Typography } from "@mui/material";
-import emailjs from "@emailjs/browser";
 import { ContactForm, ContactFormData, DetailList } from "sosk-ui-lib";
 import { trackEvent } from "../hooks/useTrackEvent";
 import { CONTACT_MESSAGE_SENT_EVENT } from "../lib/analytics";
+import { sendContactMessage } from "../lib/contactMessages";
 import {
   CONTACT_EMAIL,
   CONTACT_PHONE,
   CONTACT_SECTION_ID,
 } from "../lib/constants";
 
-const SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
-const TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID;
-const PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
-
 const handleContactSubmit = (data: ContactFormData) =>
-  emailjs
-    .send(
-      SERVICE_ID,
-      TEMPLATE_ID,
-      {
-        from_name: data.name,
-        from_email: data.email,
-        subject: data.subject,
-        message: data.message,
-      },
-      PUBLIC_KEY
-    )
-    .then(() => trackEvent(CONTACT_MESSAGE_SENT_EVENT, "/"));
+  sendContactMessage(data).then(() =>
+    trackEvent(CONTACT_MESSAGE_SENT_EVENT, "/")
+  );
 
 export default function ContactSection() {
   return (

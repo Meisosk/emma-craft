@@ -1,4 +1,3 @@
-import emailjs from "@emailjs/browser";
 import {
   CartItem,
   OrderCustomer,
@@ -8,10 +7,6 @@ import {
   SubmittedOrderRequest,
 } from "../types";
 import { supabase } from "./supabase";
-
-const SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID;
-const ORDER_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_ORDER_TEMPLATE_ID;
-const PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY;
 
 export const NO_AVAILABLE_ITEMS = "no_available_items";
 
@@ -61,15 +56,6 @@ interface OrderRequestRow {
   created_at: string;
 }
 
-const money = (value: number) => `$${value.toFixed(2)}`;
-
-const escapeHtml = (value: string) =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-
 function mapItem(row: OrderItemRow): OrderRequestItem {
   return {
     productId: String(row.product_id),
@@ -79,22 +65,6 @@ function mapItem(row: OrderItemRow): OrderRequestItem {
     quantity: row.quantity,
     lineTotal: Number(row.line_total),
   };
-}
-
-export function formatOrderItemsHtml(items: OrderRequestItem[], total: number) {
-  const rows = items
-    .map(
-      (item) =>
-        `<tr><td>${escapeHtml(item.name)}${
-          item.size ? ` (${escapeHtml(item.size)})` : ""
-        }</td><td align="right">${item.quantity}</td><td align="right">${money(
-          item.price
-        )}</td><td align="right">${money(item.lineTotal)}</td></tr>`
-    )
-    .join("");
-  return `<table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Item</th><th align="right">Qty</th><th align="right">Price</th><th align="right">Total</th></tr>${rows}<tr><td colspan="3" align="right"><strong>Total</strong></td><td align="right"><strong>${money(
-    total
-  )}</strong></td></tr></table>`;
 }
 
 export async function submitOrderRequest(
@@ -119,43 +89,6 @@ export async function submitOrderRequest(
     total: Number(result.total),
     createdAt: result.created_at,
   };
-}
-
-export async function sendOrderRequestEmail(
-  customer: OrderCustomer,
-  order: SubmittedOrderRequest
-) {
-  await emailjs.send(
-    SERVICE_ID,
-    ORDER_TEMPLATE_ID,
-    {
-      from_name: customer.name.trim(),
-      from_email: customer.email.trim(),
-      phone: customer.phone.trim() || "Not given",
-      note: customer.note.trim() || "None",
-      items_html: formatOrderItemsHtml(order.items, order.total),
-      total: money(order.total),
-      request_id: order.id,
-    },
-    PUBLIC_KEY
-  );
-}
-
-export async function sendOrderRequest(
-  customer: OrderCustomer,
-  items: CartItem[]
-) {
-  const order = await submitOrderRequest(customer, items);
-  try {
-    await sendOrderRequestEmail(customer, order);
-    const { error } = await supabase.rpc("mark_order_request_emailed", {
-      p_id: order.id,
-    });
-    if (error) throw error;
-  } catch (err) {
-    console.error("Order request saved but the email step failed:", err);
-  }
-  return order;
 }
 
 export async function getOrderRequests(): Promise<OrderRequest[]> {
