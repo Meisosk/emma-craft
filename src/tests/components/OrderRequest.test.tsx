@@ -9,10 +9,9 @@ import { ShopSearchProvider } from "../../contexts/ShopSearchProvider";
 import Layout from "../../components/Layout";
 import type { CartItem } from "../../types";
 
-const { inIds, rpc, send } = vi.hoisted(() => ({
+const { inIds, rpc } = vi.hoisted(() => ({
   inIds: vi.fn(),
   rpc: vi.fn(),
-  send: vi.fn(),
 }));
 
 vi.mock("@supabase/supabase-js", () => ({
@@ -27,8 +26,6 @@ vi.mock("@supabase/supabase-js", () => ({
     rpc,
   }),
 }));
-
-vi.mock("@emailjs/browser", () => ({ default: { send } }));
 
 const auth: AuthContextValue = {
   session: null,
@@ -132,8 +129,6 @@ const fillDetails = async (drawer: HTMLElement) => {
 
 const submitCalls = () =>
   rpc.mock.calls.filter(([name]) => name === "submit_order_request");
-const markCalls = () =>
-  rpc.mock.calls.filter(([name]) => name === "mark_order_request_emailed");
 
 beforeEach(() => {
   localStorage.clear();
@@ -141,8 +136,6 @@ beforeEach(() => {
   inIds.mockReset();
   inIds.mockResolvedValue({ data: [row(candle), row(mug)], error: null });
   rpc.mockReset();
-  send.mockReset();
-  send.mockResolvedValue({ status: 200 });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -198,7 +191,7 @@ describe("Order request", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("saves the request, emails Emma, and empties the cart", async () => {
+  it("saves the request and empties the cart", async () => {
     mockRpc(submitted([candle, mug]));
     renderShop();
     const drawer = await openRequestForm();
@@ -219,18 +212,7 @@ describe("Order request", () => {
         { product_id: "2", quantity: 1 },
       ],
     });
-    const params = send.mock.calls[0][2];
-    expect(params).toMatchObject({
-      from_name: "Ann",
-      from_email: "ann@example.com",
-      phone: "Not given",
-      note: "Blue please",
-      total: "$42.00",
-      request_id: "req-1",
-    });
-    expect(params.items_html).toContain("Candle (8 in)");
-    expect(params.items_html).toContain("$24.00");
-    expect(markCalls()[0][1]).toEqual({ p_id: "req-1" });
+    expect(rpc).toHaveBeenCalledTimes(1);
     expect(
       screen.getByRole("button", { name: "Cart, 0 items", hidden: true })
     ).toBeInTheDocument();
@@ -251,26 +233,10 @@ describe("Order request", () => {
     expect(
       await within(drawer).findByText(/your request couldn't be sent/)
     ).toBeInTheDocument();
-    expect(send).not.toHaveBeenCalled();
     expect(within(drawer).getByLabelText(/^Name/)).toHaveValue("Ann");
     expect(
       screen.getByRole("button", { name: "Cart, 3 items", hidden: true })
     ).toBeInTheDocument();
-  });
-
-  it("still confirms when the request is saved but the email fails", async () => {
-    mockRpc(submitted([candle, mug]));
-    send.mockRejectedValue(new Error("emailjs down"));
-    renderShop();
-    const drawer = await openRequestForm();
-
-    await fillDetails(drawer);
-    await userEvent.click(within(drawer).getByRole("button", { name: "Send request" }));
-
-    expect(
-      await screen.findByRole("dialog", { name: "Request sent" })
-    ).toBeInTheDocument();
-    expect(markCalls()).toHaveLength(0);
   });
 
   it("tells the visitor when an item was no longer available", async () => {
@@ -284,7 +250,6 @@ describe("Order request", () => {
     expect(
       await screen.findByRole("dialog", { name: "Request sent" })
     ).toHaveTextContent("One item is no longer available");
-    expect(send.mock.calls[0][2].items_html).not.toContain("Candle");
   });
 
   it("explains when nothing in the cart is available any more", async () => {
@@ -303,6 +268,5 @@ describe("Order request", () => {
     await waitFor(() =>
       expect(within(cart).getByText("Your cart is empty")).toBeInTheDocument()
     );
-    expect(send).not.toHaveBeenCalled();
   });
 });

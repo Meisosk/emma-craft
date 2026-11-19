@@ -14,20 +14,19 @@ import ContactSection from "../../components/ContactForm";
 import { ProductsView } from "../../components/Products";
 import type { CartItem, Product } from "../../types";
 
-const { insert, getSession, send } = vi.hoisted(() => ({
+const { insert, getSession, saveContact } = vi.hoisted(() => ({
   insert: vi.fn<(row: { event_name: string }) => Promise<{ error: null }>>(),
   getSession: vi.fn(),
-  send: vi.fn(),
+  saveContact: vi.fn(),
 }));
 
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
     auth: { getSession },
-    from: () => ({ insert }),
+    from: (table: string) =>
+      table === "contact_messages" ? { insert: saveContact } : { insert },
   }),
 }));
-
-vi.mock("@emailjs/browser", () => ({ default: { send } }));
 
 const auth: AuthContextValue = {
   session: null,
@@ -79,7 +78,7 @@ beforeEach(() => {
   insert.mockReset();
   insert.mockResolvedValue({ error: null });
   getSession.mockReset();
-  send.mockReset();
+  saveContact.mockReset();
   localStorage.clear();
 });
 
@@ -209,13 +208,19 @@ describe("product tracking", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send message" }));
   };
 
-  it("records a contact message once it's sent", async () => {
+  it("saves a contact message and records it once it's sent", async () => {
     signedOut();
-    send.mockResolvedValue({ status: 200 });
+    saveContact.mockResolvedValue({ error: null });
 
     await sendContactMessage();
 
     await screen.findByText("Your message has been sent!");
+    expect(saveContact).toHaveBeenCalledWith({
+      name: "Ann",
+      email: "ann@example.com",
+      subject: "",
+      message: "Hello",
+    });
     await waitFor(() =>
       expect(insert).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -228,7 +233,7 @@ describe("product tracking", () => {
 
   it("doesn't record a contact message that failed to send", async () => {
     signedOut();
-    send.mockRejectedValue(new Error("EmailJS down"));
+    saveContact.mockResolvedValue({ error: { message: "offline" } });
 
     await sendContactMessage();
 

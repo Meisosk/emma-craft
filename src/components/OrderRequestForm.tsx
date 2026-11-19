@@ -10,7 +10,7 @@ import {
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import { TextField } from "sosk-ui-lib";
 import { useCart } from "../hooks/useCart";
-import { NO_AVAILABLE_ITEMS, sendOrderRequest } from "../lib/orderRequests";
+import { NO_AVAILABLE_ITEMS, submitOrderRequest } from "../lib/orderRequests";
 import { OrderCustomer, SubmittedOrderRequest } from "../types";
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -55,7 +55,7 @@ export default function OrderRequestForm(props: OrderRequestFormProps) {
     setSending(true);
     setSendError(null);
     try {
-      onSent(await sendOrderRequest(customer, items));
+      onSent(await submitOrderRequest(customer, items));
     } catch (err) {
       console.error("Failed to send order request:", err);
       if ((err as { message?: string }).message?.includes(NO_AVAILABLE_ITEMS)) {
