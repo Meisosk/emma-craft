@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { beforeEach, describe, it, expect, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { AuthContext } from "../../contexts/AuthContext";
@@ -13,6 +13,7 @@ import CartDrawer from "../../components/CartDrawer";
 import ContactSection from "../../components/ContactForm";
 import { ProductsView } from "../../components/Products";
 import type { CartItem, Product } from "../../types";
+import { CONTACT_SUBJECTS } from "../../lib/constants";
 
 const { insert, getSession, saveContact } = vi.hoisted(() => ({
   insert: vi.fn<(row: { event_name: string }) => Promise<{ error: null }>>(),
@@ -200,13 +201,32 @@ describe("product tracking", () => {
     );
   });
 
-  const sendContactMessage = async () => {
+  const sendContactMessage = async (subject: string | null = "Custom order") => {
     renderWithProviders(<ContactSection />);
     await userEvent.type(screen.getByLabelText(/^Name/), "Ann");
     await userEvent.type(screen.getByLabelText(/^Email Address/), "ann@example.com");
+    if (subject) {
+      await userEvent.click(screen.getByRole("combobox", { name: /^Subject/ }));
+      await userEvent.click(screen.getByRole("option", { name: subject }));
+    }
     await userEvent.type(screen.getByLabelText(/^Your message/), "Hello");
     await userEvent.click(screen.getByRole("button", { name: "Send message" }));
   };
+
+  it("offers a list of subjects and needs one picked", async () => {
+    signedOut();
+    saveContact.mockResolvedValue({ error: null });
+
+    await sendContactMessage(null);
+    await settle();
+    expect(saveContact).not.toHaveBeenCalled();
+
+    const subject = screen.getByRole("combobox", { name: /^Subject/ });
+    expect(subject).toHaveTextContent("Choose a subject");
+    await userEvent.click(subject);
+    const options = within(screen.getByRole("listbox")).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(CONTACT_SUBJECTS);
+  });
 
   it("saves a contact message and records it once it's sent", async () => {
     signedOut();
@@ -218,7 +238,7 @@ describe("product tracking", () => {
     expect(saveContact).toHaveBeenCalledWith({
       name: "Ann",
       email: "ann@example.com",
-      subject: "",
+      subject: "Custom order",
       message: "Hello",
     });
     await waitFor(() =>

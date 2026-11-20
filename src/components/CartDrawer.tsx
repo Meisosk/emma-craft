@@ -15,11 +15,12 @@ import CloseIcon from "@mui/icons-material/Close";
 import ShoppingCartOutlinedIcon from "@mui/icons-material/ShoppingCartOutlined";
 import CheckIcon from "@mui/icons-material/Check";
 import { useCart } from "../hooks/useCart";
-import { ConfirmDialog, QuantityPicker, StatusPanel } from "sosk-ui-lib";
+import { QuantityPicker, StatusPanel } from "sosk-ui-lib";
 import { CartItem, OrderCustomer, SubmittedOrderRequest } from "../types";
 import { MAX_QUANTITY } from "../lib/cart";
 import { PRODUCTS_SECTION_ID } from "../lib/constants";
 import OrderRequestForm from "./OrderRequestForm";
+import RemoveFromCartDialog from "./RemoveFromCartDialog";
 import { useTrackEvent } from "../hooks/useTrackEvent";
 import { ORDER_REQUEST_STARTED_EVENT } from "../lib/analytics";
 
@@ -49,6 +50,7 @@ export default function CartDrawer(props: CartDrawerProps) {
   const { items, count, total, setQuantity, remove, clear, refresh } = useCart();
   const trackEvent = useTrackEvent();
   const [pendingRemoval, setPendingRemoval] = useState<CartItem | null>(null);
+  const [removalOpen, setRemovalOpen] = useState(false);
   const [step, setStep] = useState<Step>("cart");
   const [customer, setCustomer] = useState<OrderCustomer>(EMPTY_CUSTOMER);
   const [sent, setSent] = useState<SentSummary | null>(null);
@@ -288,7 +290,10 @@ export default function CartDrawer(props: CartDrawerProps) {
                           size="small"
                           color="inherit"
                           aria-label={`Remove ${item.name}`}
-                          onClick={() => setPendingRemoval(item)}
+                          onClick={() => {
+                            setPendingRemoval(item);
+                            setRemovalOpen(true);
+                          }}
                           sx={{
                             color: "text.secondary",
                             fontWeight: 400,
@@ -350,19 +355,14 @@ export default function CartDrawer(props: CartDrawerProps) {
         </Stack>
       </Drawer>
 
-      <ConfirmDialog
-        open={!!pendingRemoval}
-        onClose={() => setPendingRemoval(null)}
-        onConfirm={() => {
+      <RemoveFromCartDialog
+        open={removalOpen}
+        item={pendingRemoval}
+        onClose={() => setRemovalOpen(false)}
+        onRemove={() => {
           if (pendingRemoval) remove(pendingRemoval.productId);
+          setRemovalOpen(false);
         }}
-        title="Remove item"
-        message={
-          <>
-            Remove <strong>{pendingRemoval?.name}</strong> from your cart?
-          </>
-        }
-        confirmLabel="Remove"
       />
     </>
   );

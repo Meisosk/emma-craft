@@ -36,7 +36,7 @@ export interface Email {
   replyTo: string;
 }
 
-const SHOP_NAME = "Created by Emma";
+const SHOP_NAME = "Customized by Emma";
 
 const money = (value: number) => `$${Number(value).toFixed(2)}`;
 

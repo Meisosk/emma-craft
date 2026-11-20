@@ -36,6 +36,7 @@ export const palette = {
       },
       action: {
         hover: "#F7EEE8",
+        focus: "#EEDFD6",
       },
     },
   },

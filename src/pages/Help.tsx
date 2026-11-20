@@ -41,7 +41,7 @@ export default function Help() {
               <li>Browse the shop and add the items you'd like to your cart.</li>
               <li>
                 Open your cart and send an order request with your name and
-                email. You can add a note with names, colours or dates.
+                email. You can add a note with names, colors or dates.
               </li>
               <li>
                 Emma emails you to confirm the details and arrange payment and

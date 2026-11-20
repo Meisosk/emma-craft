@@ -6,7 +6,7 @@ const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 const OWNER_EMAIL = Deno.env.get("OWNER_EMAIL");
 const EMAIL_FROM =
-  Deno.env.get("EMAIL_FROM") ?? "Created by Emma <onboarding@resend.dev>";
+  Deno.env.get("EMAIL_FROM") ?? "Customized by Emma <onboarding@resend.dev>";
 const NOTIFY_OWNER_SECRET = Deno.env.get("NOTIFY_OWNER_SECRET");
 
 async function database(

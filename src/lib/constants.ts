@@ -1,4 +1,4 @@
-export const SHOP_NAME = "Created by Emma";
+export const SHOP_NAME = "Customized by Emma";
 export const SHOP_TAGLINE = "Handmade gifts";
 
 export const PRODUCTS_SECTION_ID = "products";
@@ -8,6 +8,15 @@ export const HELP_PICKUP_ID = "pickup";
 
 export const CONTACT_EMAIL = "Emma.r.loshin@gmail.com";
 export const CONTACT_PHONE = "(240)-676-0834";
+export const CONTACT_SUBJECTS = [
+  "Question",
+  "Custom order",
+  "Bulk order",
+  "Order status or pickup",
+  "Cancel an order",
+  "Product issue",
+  "Other",
+];
 
 export const PRODUCT_GRID = {
   spacing: { xs: 2, md: 3 },

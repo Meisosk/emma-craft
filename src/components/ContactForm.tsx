@@ -7,6 +7,7 @@ import {
   CONTACT_EMAIL,
   CONTACT_PHONE,
   CONTACT_SECTION_ID,
+  CONTACT_SUBJECTS,
 } from "../lib/constants";
 
 const handleContactSubmit = (data: ContactFormData) =>
@@ -61,7 +62,10 @@ export default function ContactSection() {
           bgcolor: "background.surface",
         }}
       >
-        <ContactForm onSubmit={handleContactSubmit} />
+        <ContactForm
+          onSubmit={handleContactSubmit}
+          subjectOptions={CONTACT_SUBJECTS}
+        />
       </Box>
     </Container>
   );

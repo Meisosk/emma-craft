@@ -114,7 +114,8 @@ const openCart = async (count: string) => {
   return screen.findByRole("dialog", { name: "Your cart" });
 };
 
-const removeDialog = () => screen.queryByRole("dialog", { name: "Remove item" });
+const removeDialog = () =>
+  screen.queryByRole("dialog", { name: "Remove from your cart?" });
 
 beforeEach(() => {
   localStorage.clear();
@@ -228,7 +229,7 @@ describe("Cart", () => {
     ).toBeInTheDocument();
   });
 
-  it("asks before removing an item and keeps it on cancel", async () => {
+  it("asks before removing an item and keeps it when kept", async () => {
     storeCart([candle, mug]);
     inIds.mockResolvedValue({ data: [row(candle), row(mug)], error: null });
     renderShop();
@@ -238,9 +239,9 @@ describe("Cart", () => {
       within(drawer).getByRole("button", { name: "Remove Candle" })
     );
     const dialog = removeDialog()!;
-    expect(dialog).toHaveTextContent("Remove Candle from your cart?");
+    expect(dialog).toHaveTextContent("Candle");
 
-    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Keep it" }));
     await waitFor(() => expect(removeDialog()).not.toBeInTheDocument());
     expect(within(drawer).getAllByRole("listitem")).toHaveLength(2);
   });

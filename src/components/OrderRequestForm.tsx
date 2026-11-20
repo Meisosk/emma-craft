@@ -214,7 +214,7 @@ export default function OrderRequestForm(props: OrderRequestFormProps) {
           minRows={3}
           value={customer.note}
           onChange={field("note")}
-          placeholder="Names, colours, dates, anything Emma should know"
+          placeholder="Names, colors, dates, anything Emma should know"
           slotProps={{ htmlInput: { maxLength: 2000 } }}
         />
         {sendError && <Alert severity="error">{sendError}</Alert>}
