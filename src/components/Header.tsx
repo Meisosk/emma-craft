@@ -25,7 +25,7 @@ export default function Header(props: { wide: boolean }) {
           display: "grid",
           gridTemplateColumns: wide ? "1fr auto 1fr" : "1fr auto",
           alignItems: "center",
-          columnGap: 2.5,
+          columnGap: wide ? 2.5 : 1.5,
           py: wide ? 2.5 : 1.5,
         }}
       >
@@ -48,7 +48,10 @@ export default function Header(props: { wide: boolean }) {
               fontFamily: BRAND_FONT,
               fontStyle: "italic",
               fontWeight: 600,
-              fontSize: "clamp(1.875rem, 3.8vw, 2.5rem)",
+              fontSize: {
+                xs: "1.5rem",
+                sm: "clamp(1.875rem, 3.8vw, 2.5rem)",
+              },
               lineHeight: 1,
               whiteSpace: "nowrap",
             }}
@@ -71,9 +74,18 @@ export default function Header(props: { wide: boolean }) {
         </Link>
         <Stack
           direction="row"
-          spacing={2.5}
+          spacing={wide ? 2.5 : 1.5}
           sx={{ alignItems: "center", justifyContent: "flex-end" }}
         >
+          <Link
+            component={RouterLink}
+            to="/about"
+            color="inherit"
+            underline="hover"
+            sx={{ fontWeight: 600 }}
+          >
+            About
+          </Link>
           {wide && (
             <Link
               component={RouterLink}

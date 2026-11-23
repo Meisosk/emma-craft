@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import type { Session, User } from "@supabase/supabase-js";
@@ -83,6 +83,14 @@ describe("Layout", () => {
     expect(
       screen.getByRole("link", { name: "Pickup and payment" })
     ).toHaveAttribute("href", "/help#pickup");
+  });
+
+  it.each(["/", "/products/1"])("links to the About page from %s", (path) => {
+    renderAt(path);
+
+    expect(
+      within(screen.getByRole("banner")).getByRole("link", { name: "About" })
+    ).toHaveAttribute("href", "/about");
   });
 
   it("shows the admin banner only when signed in", () => {
