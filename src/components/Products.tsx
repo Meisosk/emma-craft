@@ -17,7 +17,7 @@ import SearchIcon from "@mui/icons-material/Search";
 import CheckIcon from "@mui/icons-material/Check";
 import TuneIcon from "@mui/icons-material/Tune";
 import { ItemGrid, MediaCardSkeleton, StatusPanel } from "sosk-ui-lib";
-import { useProducts } from "../hooks/useProducts";
+import type { ProductsState } from "../hooks/useProducts";
 import { useAuth } from "../hooks/useAuth";
 import { useShopSearch } from "../hooks/useShopSearch";
 import { Product, ProductInput } from "../types";
@@ -114,9 +114,8 @@ function filterProducts(
 export function ProductsView(props: ProductsViewProps) {
   const { products, loading, error, isAdmin, add, edit, remove } = props;
   const trackEvent = useTrackEvent();
-  const { search, setSearch } = useShopSearch();
+  const { search, setSearch, selectedTags, setSelectedTags } = useShopSearch();
   const [sortBy, setSortBy] = useState<SortOption>("name-asc");
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tagMenuAnchor, setTagMenuAnchor] = useState<HTMLElement | null>(null);
   const [sortMenuAnchor, setSortMenuAnchor] = useState<HTMLElement | null>(
     null
@@ -386,8 +385,9 @@ export function ProductsView(props: ProductsViewProps) {
   );
 }
 
-export function Products() {
-  const { products, loading, error, add, edit, remove } = useProducts();
+export function Products(props: { state: ProductsState }) {
+  const { state } = props;
+  const { products, loading, error, add, edit, remove } = state;
   const { effectiveUser } = useAuth();
 
   return (

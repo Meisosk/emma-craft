@@ -8,7 +8,10 @@ import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
 import { FeatureList, HeroBanner } from "sosk-ui-lib";
 import bowlImage from "../assets/hero bowl.jpg";
 import { Products } from "../components/Products";
+import ShopByCategory from "../components/ShopByCategory";
+import UpcomingMarkets from "../components/UpcomingMarkets";
 import ContactSection from "../components/ContactForm";
+import { useProducts } from "../hooks/useProducts";
 import { CONTACT_SECTION_ID, PRODUCTS_SECTION_ID } from "../lib/constants";
 
 const HIGHLIGHTS = [
@@ -32,6 +35,7 @@ const HIGHLIGHTS = [
 function WelcomePage() {
   useTrackPageView("/");
   useScrollToHash();
+  const productsState = useProducts();
 
   return (
     <Box>
@@ -87,15 +91,17 @@ function WelcomePage() {
           },
         }}
       />
+      <ShopByCategory products={productsState.products} />
       <Container
         component="section"
         id={PRODUCTS_SECTION_ID}
         maxWidth="lg"
         sx={{ py: { xs: 5, md: 6.5 } }}
       >
-        <Products />
+        <Products state={productsState} />
       </Container>
       <FeatureList items={HIGHLIGHTS} background="background.tint" />
+      <UpcomingMarkets />
       <ContactSection />
     </Box>
   );

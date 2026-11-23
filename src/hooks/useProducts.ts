@@ -97,3 +97,5 @@ export function useProducts() {
 
   return { products, loading, error, refresh, add, edit, remove };
 }
+
+export type ProductsState = ReturnType<typeof useProducts>;

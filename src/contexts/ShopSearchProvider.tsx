@@ -4,7 +4,11 @@ import { ShopSearchContext } from "./ShopSearchContext";
 export function ShopSearchProvider(props: { children: ReactNode }) {
   const { children } = props;
   const [search, setSearch] = useState("");
-  const value = useMemo(() => ({ search, setSearch }), [search]);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const value = useMemo(
+    () => ({ search, setSearch, selectedTags, setSelectedTags }),
+    [search, selectedTags]
+  );
 
   return (
     <ShopSearchContext.Provider value={value}>
