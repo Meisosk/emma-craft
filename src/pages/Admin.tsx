@@ -48,6 +48,7 @@ import { getProducts } from "../lib/products";
 import { getOrderRequests } from "../lib/orderRequests";
 import { useNavigate } from "react-router-dom";
 import OrderRequests from "../components/OrderRequests";
+import AccountMenu from "../components/AccountMenu";
 import { OrderRequest, Product } from "../types";
 
 interface PageViewRow {
@@ -172,7 +173,7 @@ function SectionHeading(props: {
 }
 
 export default function Admin() {
-  const { user, signOut } = useAuth();
+  const { user } = useAuth();
   const theme = useTheme();
   const navigate = useNavigate();
   const [visitsData, setVisitsData] = useState<VisitsData | null>(null);
@@ -363,9 +364,7 @@ export default function Admin() {
             Home
           </Button>
 
-          <Button variant="outlined" size="small" onClick={signOut}>
-            Sign out
-          </Button>
+          <AccountMenu />
         </Box>
       </Box>
 
@@ -713,10 +712,6 @@ export default function Admin() {
           )}
         </>
       )}
-
-      <button onClick={signOut} style={{ marginTop: 24 }}>
-        Sign out
-      </button>
     </Box>
   );
 }
