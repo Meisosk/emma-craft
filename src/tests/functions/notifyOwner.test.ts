@@ -3,6 +3,7 @@ import {
   ContactMessageRecord,
   OrderRequestRecord,
   contactMessageEmail,
+  orderReceivedEmail,
   orderRequestEmail,
 } from "../../../supabase/functions/notify-owner/emails.ts";
 import { notifyOwner } from "../../../supabase/functions/notify-owner/notify.ts";
@@ -78,6 +79,33 @@ describe("order request email", () => {
   });
 });
 
+describe("order received email", () => {
+  it("goes to the customer with every item and the total", () => {
+    const email = orderReceivedEmail({
+      ...order,
+      customer_email: " ann@example.com ",
+    });
+
+    expect(email.to).toBe("ann@example.com");
+    expect(email.replyTo).toBeUndefined();
+    expect(email.subject).toBe("Your Customized by Emma order request");
+    expect(email.text).toContain("Hi Ann <b>Lee</b>,");
+    expect(email.text).toContain("- 2 x Candle (8 in) @ $12.00 = $24.00");
+    expect(email.text).toContain("Total: $42.00");
+    expect(email.html).toContain("Candle (8 in)");
+    expect(email.html).toContain("$42.00");
+  });
+
+  it("escapes the customer's name and leaves out their note", () => {
+    const email = orderReceivedEmail(order);
+
+    expect(email.html).toContain("Hi Ann &lt;b&gt;Lee&lt;/b&gt;,");
+    expect(email.html).not.toContain("<b>Lee</b>");
+    expect(email.html).not.toContain("Blue please");
+    expect(email.text).not.toContain("Blue please");
+  });
+});
+
 describe("contact message email", () => {
   it("shows the sender, subject and message", () => {
     const email = contactMessageEmail(message);
@@ -122,11 +150,43 @@ describe("notifyOwner", () => {
     expect(markEmailed).toHaveBeenCalledWith("order_requests", "req-1");
   });
 
+  it("also tells the customer their order request arrived", async () => {
+    loadRecord.mockResolvedValue(order);
+
+    expect(await notifyOwner("order_requests", "req-1", deps)).toBe("sent");
+
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+    expect(sendEmail).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        to: "ann@example.com",
+        subject: "Your Customized by Emma order request",
+      }),
+      "order_requests/req-1/reply"
+    );
+  });
+
+  it("still counts the order as emailed when the customer's copy fails", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    loadRecord.mockResolvedValue(order);
+    sendEmail
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("Resend 403"));
+
+    expect(await notifyOwner("order_requests", "req-1", deps)).toBe(
+      "sent_without_reply"
+    );
+
+    expect(markEmailed).toHaveBeenCalledWith("order_requests", "req-1");
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
+  });
+
   it("uses the contact layout for contact messages", async () => {
     loadRecord.mockResolvedValue(message);
 
     expect(await notifyOwner("contact_messages", "msg-1", deps)).toBe("sent");
 
+    expect(sendEmail).toHaveBeenCalledTimes(1);
     expect(sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({ subject: "Message from Ben: Custom order" }),
       "contact_messages/msg-1"
