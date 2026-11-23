@@ -10,12 +10,14 @@ import Admin from "../../pages/Admin";
 const daysAgo = (days: number) =>
   new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 
-const { tables } = vi.hoisted(() => ({
+const { tables, updateUser } = vi.hoisted(() => ({
   tables: {} as Record<string, unknown[]>,
+  updateUser: vi.fn(),
 }));
 
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
+    auth: { updateUser },
     from: (table: string) => ({
       select: () => ({
         order: () => Promise.resolve({ data: tables[table] ?? [], error: null }),
@@ -136,6 +138,86 @@ const clickEventCount = () => {
   const row = within(section).getByRole("row", { name: /Total product clicks/ });
   return within(row).getAllByRole("cell")[1].textContent;
 };
+
+describe("Admin account menu", () => {
+  const openMenu = async () => {
+    renderAdmin();
+    await userEvent.click(screen.getByRole("button", { name: "Account options" }));
+  };
+
+  const openPasswordForm = async () => {
+    await openMenu();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Change password" }));
+    return screen.findByRole("dialog");
+  };
+
+  const fillPasswords = async (
+    dialog: HTMLElement,
+    password: string,
+    confirm: string
+  ) => {
+    await userEvent.type(within(dialog).getByLabelText(/^New password/), password);
+    await userEvent.type(
+      within(dialog).getByLabelText(/^Confirm new password/),
+      confirm
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Change password" })
+    );
+  };
+
+  beforeEach(() => {
+    updateUser.mockReset().mockResolvedValue({ error: null });
+    vi.mocked(auth.signOut).mockClear();
+  });
+
+  it("signs out from the menu", async () => {
+    await openMenu();
+
+    await userEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+
+    expect(auth.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("changes the password", async () => {
+    const dialog = await openPasswordForm();
+
+    await fillPasswords(dialog, "new-secret-1", "new-secret-1");
+
+    expect(
+      await within(dialog).findByText("Your password has been changed.")
+    ).toBeInTheDocument();
+    expect(updateUser).toHaveBeenCalledWith({ password: "new-secret-1" });
+  });
+
+  it("doesn't save a short password or two that don't match", async () => {
+    const dialog = await openPasswordForm();
+
+    await fillPasswords(dialog, "short", "different");
+
+    expect(within(dialog).getByText("Use at least 8 characters.")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("The two passwords don't match.")
+    ).toBeInTheDocument();
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it("shows why the password couldn't be changed", async () => {
+    updateUser.mockResolvedValue({
+      error: new Error("New password should be different from the old password."),
+    });
+    const dialog = await openPasswordForm();
+
+    await fillPasswords(dialog, "new-secret-1", "new-secret-1");
+
+    expect(
+      await within(dialog).findByText(/should be different from the old password/)
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("button", { name: "Change password" })
+    ).toBeEnabled();
+  });
+});
 
 describe("Admin product stats", () => {
   it("shows visitors' clicks, cart additions and units requested under the current name, leaving out the owner's", async () => {
