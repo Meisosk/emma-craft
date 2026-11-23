@@ -33,7 +33,8 @@ export interface Email {
   subject: string;
   html: string;
   text: string;
-  replyTo: string;
+  replyTo?: string;
+  to?: string;
 }
 
 const SHOP_NAME = "Customized by Emma";
@@ -68,12 +69,7 @@ function layout(heading: string, body: string) {
   return `<div style="font-family:Arial,sans-serif;color:#3e2f25;max-width:560px"><h2 style="margin:0 0 16px">${heading}</h2>${body}<p style="margin-top:24px;color:#8a7a6d;font-size:13px">Sent by the ${SHOP_NAME} website.</p></div>`;
 }
 
-export function orderRequestEmail(order: OrderRequestRecord): Email {
-  const name = oneLine(order.customer_name);
-  const email = order.customer_email.trim();
-  const phone = order.customer_phone?.trim() || "Not given";
-  const note = order.note?.trim();
-
+function itemsTable(order: OrderRequestRecord) {
   const itemRows = order.items
     .map(
       (item) =>
@@ -89,6 +85,29 @@ export function orderRequestEmail(order: OrderRequestRecord): Email {
     )
     .join("");
 
+  return `<table style="border-collapse:collapse;width:100%"><tr><th align="left" style="padding:6px">Item</th><th align="right" style="padding:6px">Qty</th><th align="right" style="padding:6px">Price</th><th align="right" style="padding:6px">Total</th></tr>${itemRows}<tr><td colspan="3" align="right" style="padding:6px;border-top:2px solid #3e2f25"><strong>Total</strong></td><td align="right" style="padding:6px;border-top:2px solid #3e2f25"><strong>${money(
+    order.total
+  )}</strong></td></tr></table>`;
+}
+
+function itemLines(order: OrderRequestRecord) {
+  return [
+    ...order.items.map(
+      (item) =>
+        `- ${item.quantity} x ${itemLabel(item)} @ ${money(item.price)} = ${money(
+          item.line_total
+        )}`
+    ),
+    `Total: ${money(order.total)}`,
+  ];
+}
+
+export function orderRequestEmail(order: OrderRequestRecord): Email {
+  const name = oneLine(order.customer_name);
+  const email = order.customer_email.trim();
+  const phone = order.customer_phone?.trim() || "Not given";
+  const note = order.note?.trim();
+
   const html = layout(
     `New order request from ${escapeHtml(name)}`,
     `<table style="border-collapse:collapse">${detailRows([
@@ -99,9 +118,9 @@ export function orderRequestEmail(order: OrderRequestRecord): Email {
       note
         ? `<h3 style="margin:20px 0 6px">Note</h3><p style="margin:0">${paragraphs(note)}</p>`
         : ""
-    }<h3 style="margin:20px 0 6px">Items requested</h3><table style="border-collapse:collapse;width:100%"><tr><th align="left" style="padding:6px">Item</th><th align="right" style="padding:6px">Qty</th><th align="right" style="padding:6px">Price</th><th align="right" style="padding:6px">Total</th></tr>${itemRows}<tr><td colspan="3" align="right" style="padding:6px;border-top:2px solid #3e2f25"><strong>Total</strong></td><td align="right" style="padding:6px;border-top:2px solid #3e2f25"><strong>${money(
-      order.total
-    )}</strong></td></tr></table><p style="margin-top:20px">Reply to this email to reach ${escapeHtml(
+    }<h3 style="margin:20px 0 6px">Items requested</h3>${itemsTable(
+      order
+    )}<p style="margin-top:20px">Reply to this email to reach ${escapeHtml(
       name
     )}. The request is also saved in the admin area (request ${escapeHtml(
       order.id
@@ -117,13 +136,7 @@ export function orderRequestEmail(order: OrderRequestRecord): Email {
     ...(note ? ["", "Note:", note] : []),
     "",
     "Items requested:",
-    ...order.items.map(
-      (item) =>
-        `- ${item.quantity} x ${itemLabel(item)} @ ${money(item.price)} = ${money(
-          item.line_total
-        )}`
-    ),
-    `Total: ${money(order.total)}`,
+    ...itemLines(order),
     "",
     `Reply to this email to reach ${name}. The request is also saved in the admin area (request ${order.id}).`,
   ].join("\n");
@@ -133,6 +146,40 @@ export function orderRequestEmail(order: OrderRequestRecord): Email {
     html,
     text,
     replyTo: email,
+  };
+}
+
+export function orderReceivedEmail(order: OrderRequestRecord): Email {
+  const name = oneLine(order.customer_name);
+  const intro =
+    "Thanks for your order request. Emma has it and will be in touch at this email address to confirm the details and arrange payment and pickup. There's nothing to pay online.";
+  const outro = "Need to change something? Just reply to this email.";
+
+  const html = layout(
+    "We got your order request",
+    `<p style="margin:0 0 12px">Hi ${escapeHtml(
+      name
+    )},</p><p style="margin:0">${intro}</p><h3 style="margin:20px 0 6px">What you asked for</h3>${itemsTable(
+      order
+    )}<p style="margin-top:20px">${outro}</p>`
+  );
+
+  const text = [
+    `Hi ${name},`,
+    "",
+    intro,
+    "",
+    "What you asked for:",
+    ...itemLines(order),
+    "",
+    outro,
+  ].join("\n");
+
+  return {
+    subject: `Your ${SHOP_NAME} order request`,
+    html,
+    text,
+    to: order.customer_email.trim(),
   };
 }
 

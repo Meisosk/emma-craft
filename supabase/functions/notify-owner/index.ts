@@ -55,8 +55,8 @@ async function sendEmail(email: Email, idempotencyKey: string) {
     },
     body: JSON.stringify({
       from: EMAIL_FROM,
-      to: [OWNER_EMAIL],
-      reply_to: email.replyTo,
+      to: [email.to ?? OWNER_EMAIL],
+      reply_to: email.replyTo ?? OWNER_EMAIL,
       subject: email.subject,
       html: email.html,
       text: email.text,
