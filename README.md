@@ -9,12 +9,14 @@ An online shop for a small handmade gift business. Visitors browse products, add
 **For visitors**
 - Product catalog with search from the header, tag filters, sorting and a "Shop by category" row built from the most-used tags
 - Product pages with size, price and "You may also like" suggestions
+- Several photos per product, with a magnifier on hover and a full-screen view with zoom and swipe
 - A cart that is saved in the browser. Each time it opens, it refreshes prices and drops products that were hidden or deleted
 - An order request form. The request is saved, the owner is emailed, and the visitor sees a confirmation
-- A contact form, an About page, a help page and a list of upcoming craft markets
+- A contact form that takes up to 4 photos, an About page, a help page and a list of upcoming craft markets
 
 **For the owner**
 - Add, edit and hide products right on the page, with photo upload to file storage
+- Choose a product's main photo in its form, and drag its photos into order on the product page
 - Manage upcoming market dates. Past dates drop off by themselves
 - Order requests with status tracking (to fulfil, in progress, ready, delivered, canceled), filters and search
 - Visitor analytics: visits over time, referrers, and per-product clicks, cart additions and requested quantities. The owner's own visits are left out
@@ -52,14 +54,16 @@ Browser ──rpc──▶ submit_order_request (Postgres)
 - **The browser holds no email keys.** Saving a row triggers the Edge Function. Its Resend key lives in Supabase's secret storage, and the trigger sends a shared secret so nobody else can call the function.
 - **Access rules are enforced in the database.** Row-level security lets visitors insert order requests and contact messages but never read them. Only signed-in users can read them or edit the catalog.
 
-Contact messages go through the same trigger and function.
+Contact messages without photos go through the same trigger and function.
+
+Messages with photos go from the form straight to the same function, because the photos aren't saved in the database. The browser shrinks them first. Anyone can send these, so the function checks the number, size and real file type of the photos itself, and limits how many messages it accepts per hour. It emails the photos to the owner as attachments, then saves the message without them. The photos aren't stored anywhere. If the email fails, nothing is saved and the visitor is asked to try again.
 
 ## Testing and CI
 
-- About 150 tests in 26 files. They cover the catalog, search and filters, the cart, order requests, the admin dashboard, analytics, market dates and the email templates.
+- About 215 tests in 28 files. They cover the catalog, search and filters, product photos, the contact form, the cart, order requests, the admin dashboard, analytics, market dates and the email templates.
 - The tests run in a real Chromium browser through Vitest browser mode, not jsdom.
 - GitHub Actions runs the tests on every pull request to `main`.
-- A second workflow deploys the Edge Function to Supabase when `supabase/functions/` changes on `main`.
+- A second workflow deploys the Edge Functions to Supabase when `supabase/functions/` changes on `main`.
 - Netlify rebuilds and deploys the site on every push to `main`.
 
 ## Project structure
@@ -74,8 +78,8 @@ src/
 ├── theme/        MUI palette and theme
 └── tests/        Vitest browser tests
 supabase/
-├── functions/notify-owner/   Edge Function that sends the emails
-└── sql/                      Database setup for emails and market dates
+├── functions/notify-owner/     Edge Function that sends the emails
+└── sql/                        Database setup for emails, market dates and product photos
 ```
 
 ## Running locally
@@ -97,6 +101,10 @@ Other commands:
 - `npm test` runs the test suite. It needs Playwright's Chromium: `npx playwright install chromium`.
 - `npm run build` type-checks the project and builds it.
 - `npm run dev:all` also runs `sosk-ui-lib` in watch mode from a sibling folder, so changes to shared components show up straight away.
+
+### Product photos setup
+
+Run `supabase/sql/product-photos.sql` in the SQL editor. Until then, products can only have one photo.
 
 ### Email setup
 

@@ -1,5 +1,6 @@
-import { MediaCard, ImageFieldValue } from "sosk-ui-lib";
+import { MediaCard } from "sosk-ui-lib";
 import { useAuth } from "../hooks/useAuth";
+import { mainPhoto } from "../lib/utils";
 import { Product, ProductInput } from "../types";
 import ProductForm from "./ProductForm";
 import HiddenChip from "./HiddenChip";
@@ -30,23 +31,11 @@ export default function ProductCard(props: ProductCardProps) {
 
   const canManage = !!effectiveUser && !!onEdit && !!onDelete;
 
-  function stringToImageFieldValue(
-    image: string | undefined
-  ): ImageFieldValue | null {
-    if (!image) return null;
-    const match = image.match(/^data:(.+);base64,(.+)$/);
-    const base64 = match ? match[2] : image;
-    const fileType = match ? match[1] : "image/jpeg";
-    const padding = (base64.match(/=*$/) ?? [""])[0].length;
-    const fileSize = Math.floor((base64.length * 3) / 4) - padding;
-    return { base64: image, fileName: "product-image", fileType, fileSize };
-  }
-
   return (
     <MediaCard
       variant="outlined"
       density="compact"
-      image={product.image}
+      image={mainPhoto(product)}
       imageAlt={product.name}
       imageAspectRatio="1 / 1"
       title={product.name}
@@ -81,7 +70,10 @@ export default function ProductCard(props: ProductCardProps) {
             existingTags={existingTags}
             initialValues={{
               ...product,
-              image: stringToImageFieldValue(product.image),
+              photos: {
+                items: product.photos.items.map((url) => ({ url })),
+                mainUrl: mainPhoto(product) ?? null,
+              },
             }}
             onSubmit={onSubmit}
             onCancel={onCancel}

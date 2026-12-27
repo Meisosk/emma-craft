@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { User } from "@supabase/supabase-js";
 import {
   MemoryRouter,
   Routes,
@@ -15,7 +16,7 @@ import type { Product } from "../../types";
 
 // Mocks by relative path don't apply in browser mode here (the space in the
 // project folder's path breaks the match), so fake the Supabase package instead.
-const { insert, rows } = vi.hoisted(() => {
+const { insert, rows, single } = vi.hoisted(() => {
   const row = (id: string, name: string, tags: string[]) => ({
     id,
     name,
@@ -32,6 +33,9 @@ const { insert, rows } = vi.hoisted(() => {
   });
   return {
     insert: vi.fn(() => Promise.resolve({ error: null })),
+    single: vi.fn<() => Promise<{ data: unknown; error: unknown }>>(() =>
+      Promise.resolve({ data: null, error: { code: "22P02" } })
+    ),
     rows: [
       row("42", "Widget", ["home"]),
       row("1", "Mug", []),
@@ -52,8 +56,7 @@ vi.mock("@supabase/supabase-js", () => ({
       select: () => ({
         order: () => Promise.resolve({ data: rows, error: null }),
         eq: () => ({
-          single: () =>
-            Promise.resolve({ data: null, error: { code: "22P02" } }),
+          single,
         }),
       }),
     }),
@@ -67,7 +70,7 @@ const product: Product = {
   price: 9.99,
   stock: 5,
   tags: [],
-  image: undefined,
+  photos: { items: [], mainProductImgIdx: 0 },
   isActive: true,
   saleCount: 0,
   createdAt: new Date().toISOString(),
@@ -90,9 +93,9 @@ function HomeSpy() {
   return <div>Home: {useNavigationType()}</div>;
 }
 
-const renderPage = (shown: Product = product) =>
+const renderPage = (shown: Product = product, value = auth) =>
   render(
-    <AuthContext.Provider value={auth}>
+    <AuthContext.Provider value={value}>
       <CartProvider>
         {/* Passing the product in router state skips the fetch, as ProductCard does. */}
         <MemoryRouter
@@ -197,6 +200,48 @@ describe("ProductDetails", () => {
       await screen.findByText("This page doesn't exist.")
     ).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("gives the owner a fresh copy, so a saved photo order isn't undone by a refresh", async () => {
+    const owner = { ...auth, effectiveUser: { id: "owner" } as User };
+    single.mockResolvedValueOnce({
+      data: { ...rows[0], image: "a.jpg", images: ["b.jpg", "a.jpg"] },
+      error: null,
+    });
+
+    renderPage(
+      { ...product, photos: { items: ["a.jpg", "b.jpg"], mainProductImgIdx: 0 } },
+      owner
+    );
+
+    expect(
+      await screen.findByRole("img", { name: "Widget, photo 2 of 2" })
+    ).toHaveAttribute("src", "a.jpg");
+  });
+
+  it("fetches the product when the passed copy is from before the photo list", async () => {
+    single.mockResolvedValueOnce({
+      data: { ...rows[0], image: "a.jpg" },
+      error: null,
+    });
+
+    renderPage({ ...product, photos: undefined } as unknown as Product);
+
+    expect(await screen.findByRole("img", { name: "Widget" })).toHaveAttribute(
+      "src",
+      "a.jpg"
+    );
+  });
+
+  it("keeps showing the product when the owner's fresh copy can't load", async () => {
+    const owner = { ...auth, effectiveUser: { id: "owner" } as User };
+
+    renderPage(product, owner);
+    await waitFor(() => expect(single).toHaveBeenCalled());
+
+    expect(
+      await screen.findByRole("heading", { name: "Widget", level: 1 })
+    ).toBeInTheDocument();
   });
 
   it("counts the visit under /products", async () => {

@@ -136,10 +136,17 @@ export function orderRequestEmail(order: OrderRequestRecord): Email {
   };
 }
 
-export function contactMessageEmail(message: ContactMessageRecord): Email {
+export function contactMessageEmail(
+  message: Pick<ContactMessageRecord, "name" | "email" | "subject" | "message">,
+  photoCount = 0
+): Email {
   const name = oneLine(message.name);
   const email = message.email.trim();
   const subject = oneLine(message.subject);
+  const photos =
+    photoCount > 0
+      ? `${photoCount} ${photoCount === 1 ? "photo" : "photos"} attached.`
+      : "";
 
   const html = layout(
     `New message from ${escapeHtml(name)}`,
@@ -149,7 +156,9 @@ export function contactMessageEmail(message: ContactMessageRecord): Email {
       ["Subject", escapeHtml(subject || "No subject")],
     ])}</table><h3 style="margin:20px 0 6px">Message</h3><p style="margin:0">${paragraphs(
       message.message
-    )}</p><p style="margin-top:20px">Reply to this email to reach ${escapeHtml(
+    )}</p>${
+      photos ? `<p style="margin-top:20px">${photos}</p>` : ""
+    }<p style="margin-top:20px">Reply to this email to reach ${escapeHtml(
       name
     )}.</p>`
   );
@@ -163,6 +172,7 @@ export function contactMessageEmail(message: ContactMessageRecord): Email {
     "",
     message.message.trim(),
     "",
+    ...(photos ? [photos, ""] : []),
     `Reply to this email to reach ${name}.`,
   ].join("\n");
 

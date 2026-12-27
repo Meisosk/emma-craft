@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { getProduct } from "../lib/products";
 import { Product } from "../types";
 import { DB_ERROR } from "../lib/dbError";
+import { useAuth } from "./useAuth";
 
 // No matching row, or an id that isn't a valid product id format.
 const NOT_FOUND_CODES = ["PGRST116", "22P02"];
@@ -12,7 +13,12 @@ export function useProduct(id: string | undefined) {
   // Direct visits (typed URL, shared link) have no state and fall back to a fetch.
   const location = useLocation();
   const passed = (location.state as { product?: Product } | null)?.product;
-  const cached = passed && passed.id === id ? passed : null;
+  // A copy passed before the site was updated has no photo list.
+  const cached = passed?.photos && passed.id === id ? passed : null;
+  // The passed copy survives a page refresh, so the owner's own changes would
+  // look undone. Owners get a fresh copy as well.
+  const { effectiveUser } = useAuth();
+  const refresh = !!cached && !!effectiveUser;
 
   const [product, setProduct] = useState<Product | null>(cached);
   const [loading, setLoading] = useState(!cached);
@@ -25,10 +31,11 @@ export function useProduct(id: string | undefined) {
       setProduct(cached);
       setError(null);
       setLoading(false);
-      return;
+      if (!refresh) return;
+    } else {
+      setLoading(true);
     }
     let cancelled = false;
-    setLoading(true);
     getProduct(id)
       .then((data) => {
         if (cancelled) return;
@@ -36,7 +43,7 @@ export function useProduct(id: string | undefined) {
         setError(null);
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (cancelled || cached) return;
         setProduct(null);
         if (NOT_FOUND_CODES.includes(err?.code)) {
           // No error, so the page shows the not-found page.
@@ -52,7 +59,7 @@ export function useProduct(id: string | undefined) {
     return () => {
       cancelled = true;
     };
-  }, [id, cached]);
+  }, [id, cached, refresh]);
 
   return { product, loading, error };
 }

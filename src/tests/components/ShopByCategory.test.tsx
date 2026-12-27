@@ -36,6 +36,7 @@ const product = (overrides: Partial<Product>): Product => ({
   name: "Item",
   price: 10,
   tags: [],
+  photos: { items: [], mainProductImgIdx: 0 },
   saleCount: 0,
   stock: 1,
   isActive: true,
@@ -45,7 +46,12 @@ const product = (overrides: Partial<Product>): Product => ({
 });
 
 const products = [
-  product({ id: "1", name: "Name Bowl", tags: ["Gifts"], image: "/bowl.jpg" }),
+  product({
+    id: "1",
+    name: "Name Bowl",
+    tags: ["Gifts"],
+    photos: { items: ["/bowl.jpg"], mainProductImgIdx: 0 },
+  }),
   product({ id: "2", name: "Soy Candle", tags: ["Candles", "Gifts"] }),
   product({ id: "3", name: "Pine Candle", tags: ["Candles"] }),
 ];

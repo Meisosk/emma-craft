@@ -89,6 +89,12 @@ describe("contact message email", () => {
     expect(email.html).toContain("Can you make a &lt;blue&gt; one?<br>Thanks");
   });
 
+  it("says how many photos are attached, if any", () => {
+    expect(contactMessageEmail(message).text).not.toContain("attached");
+    expect(contactMessageEmail(message, 1).text).toContain("1 photo attached.");
+    expect(contactMessageEmail(message, 3).html).toContain("3 photos attached.");
+  });
+
   it("handles a message without a subject", () => {
     const email = contactMessageEmail({ ...message, subject: "" });
 

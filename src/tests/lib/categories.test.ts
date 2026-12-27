@@ -2,13 +2,15 @@ import { describe, it, expect } from "vitest";
 import { shopCategories } from "../../lib/categories";
 import type { Product } from "../../types";
 
+const photo = (url: string) => ({ items: [url], mainProductImgIdx: 0 });
+
 let nextId = 1;
 const product = (overrides: Partial<Product> = {}): Product => ({
   id: String(nextId++),
   name: "Item",
   price: 10,
   tags: [],
-  image: undefined,
+  photos: { items: [], mainProductImgIdx: 0 },
   saleCount: 0,
   stock: 1,
   isActive: true,
@@ -55,8 +57,8 @@ describe("shopCategories", () => {
 
   it("uses a different product's photo for each category when it can", () => {
     const categories = shopCategories([
-      product({ tags: ["Gifts", "Candles"], image: "candle.jpg" }),
-      product({ tags: ["Gifts"], image: "bowl.jpg" }),
+      product({ tags: ["Gifts", "Candles"], photos: photo("candle.jpg") }),
+      product({ tags: ["Gifts"], photos: photo("bowl.jpg") }),
       product({ tags: ["Candles"] }),
     ]);
 
@@ -68,7 +70,7 @@ describe("shopCategories", () => {
 
   it("shares a photo when a category has no other, and has none without photos", () => {
     const categories = shopCategories([
-      product({ tags: ["Gifts", "Candles"], image: "candle.jpg" }),
+      product({ tags: ["Gifts", "Candles"], photos: photo("candle.jpg") }),
       product({ tags: ["Gifts", "Candles"] }),
       product({ tags: ["Bowls"] }),
     ]);

@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ChangeEvent, ReactNode } from "react";
 import ProductForm from "../../components/ProductForm";
+import { testPhoto } from "../testPhoto";
 
 type TextFieldMockProps = {
   label: string;
@@ -13,12 +14,8 @@ type TextFieldMockProps = {
   helperText?: ReactNode;
 } & Record<string, unknown>;
 
-type ImageFieldMockProps = {
-  label: string;
-  onChange: (value: unknown) => void;
-} & Record<string, unknown>;
-
-vi.mock("sosk-ui-lib", () => ({
+vi.mock("sosk-ui-lib", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("sosk-ui-lib")>()),
   TextField: ({
     label,
     value,
@@ -56,32 +53,19 @@ vi.mock("sosk-ui-lib", () => ({
       {helperText && <span>{helperText}</span>}
     </div>
   ),
-  ImageField: ({ label, onChange }: ImageFieldMockProps) => (
-    <div>
-      {label}
-      <button
-        onClick={() =>
-          onChange({
-            base64: "data:image/jpeg;base64,cGhvdG8=",
-            fileName: "photo.jpg",
-            fileType: "image/jpeg",
-            fileSize: 5,
-          })
-        }
-      >
-        Pick photo
-      </button>
-      <button onClick={() => onChange(null)}>Remove photo</button>
-    </div>
-  ),
 }));
 
-const existingImage = {
-  base64: "https://example.supabase.co/storage/v1/object/public/b/old.jpg",
-  fileName: "old.jpg",
-  fileType: "image/jpeg",
-  fileSize: 0,
-};
+const STORED = "https://example.supabase.co/storage/v1/object/public/b/";
+const storedPhotos = (...names: string[]) => ({
+  items: names.map((name) => ({ url: `${STORED}${name}` })),
+  mainUrl: `${STORED}${names[0]}`,
+});
+const mainTile = () =>
+  screen
+    .getAllByTestId("photo-tile")
+    .findIndex((tile) => tile.textContent?.includes("Main photo")) + 1;
+const save = () =>
+  userEvent.click(screen.getByRole("button", { name: "Save product" }));
 
 const fillRequired = async () => {
   await userEvent.type(screen.getByLabelText("Product name"), "Widget");
@@ -152,54 +136,134 @@ describe("ProductForm", () => {
     );
   });
 
-  it("hands over a newly picked photo for uploading", async () => {
+  it("hands over newly picked photos for uploading", async () => {
     const onSubmit = vi.fn();
 
     render(<ProductForm onSubmit={onSubmit} />);
     await fillRequired();
-    await userEvent.click(screen.getByRole("button", { name: "Pick photo" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save product" }));
+    await userEvent.upload(screen.getByLabelText("Choose photos"), [
+      await testPhoto("a.png"),
+      await testPhoto("b.png"),
+    ]);
+    await screen.findByText("2 photos");
+    expect(mainTile()).toBe(1);
+    await save();
 
-    const payload = onSubmit.mock.calls[0][0];
-    expect(payload).not.toHaveProperty("image");
-    expect(payload.imageFile).toBeInstanceOf(Blob);
-    expect(payload.imageFile.type).toBe("image/jpeg");
-    expect(await payload.imageFile.text()).toBe("photo");
+    const { photos } = onSubmit.mock.calls[0][0];
+    expect(photos.mainProductImgIdx).toBe(0);
+    expect(photos.items.map((photo: Blob) => photo.type)).toEqual([
+      "image/jpeg",
+      "image/jpeg",
+    ]);
   });
 
-  it("keeps the existing photo link when the photo isn't changed", async () => {
+  it("keeps existing photo links when they aren't changed", async () => {
     const onSubmit = vi.fn();
 
     render(
       <ProductForm
         onSubmit={onSubmit}
-        initialValues={{ name: "Widget", price: 9.99, image: existingImage }}
+        initialValues={{
+          name: "Widget",
+          price: 9.99,
+          photos: storedPhotos("a.jpg"),
+        }}
       />
     );
-    await userEvent.click(screen.getByRole("button", { name: "Save product" }));
+    await save();
 
     expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ image: existingImage.base64 })
+      expect.objectContaining({
+        photos: { items: [`${STORED}a.jpg`], mainProductImgIdx: 0 },
+      })
     );
-    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("imageFile");
   });
 
-  it("sends null when the photo is removed", async () => {
+  it("stars another main photo without moving it", async () => {
     const onSubmit = vi.fn();
 
     render(
       <ProductForm
         onSubmit={onSubmit}
-        initialValues={{ name: "Widget", price: 9.99, image: existingImage }}
+        initialValues={{
+          name: "Widget",
+          price: 9.99,
+          photos: storedPhotos("a.jpg", "b.jpg", "c.jpg"),
+        }}
       />
     );
-    await userEvent.click(screen.getByRole("button", { name: "Remove photo" }));
-    await userEvent.click(screen.getByRole("button", { name: "Save product" }));
-
-    expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ image: null })
+    expect(screen.queryByRole("button", { name: /^move/i })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Make photo 3 the main photo" })
     );
-    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty("imageFile");
+    expect(mainTile()).toBe(3);
+    await save();
+
+    expect(onSubmit.mock.calls[0][0].photos).toEqual({
+      items: ["a.jpg", "b.jpg", "c.jpg"].map((name) => `${STORED}${name}`),
+      mainProductImgIdx: 2,
+    });
+  });
+
+  it("removes the main photo, and can undo it", async () => {
+    render(
+      <ProductForm
+        onSubmit={vi.fn()}
+        initialValues={{ photos: storedPhotos("a.jpg", "b.jpg") }}
+      />
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Make photo 2 the main photo" })
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove photo 2" })
+    );
+    expect(screen.getByText("1 photo")).toBeInTheDocument();
+    expect(mainTile()).toBe(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByText("2 photos")).toBeInTheDocument();
+    expect(mainTile()).toBe(2);
+  });
+
+  it("sends no photos when the last one is removed", async () => {
+    const onSubmit = vi.fn();
+
+    render(
+      <ProductForm
+        onSubmit={onSubmit}
+        initialValues={{
+          name: "Widget",
+          price: 9.99,
+          photos: storedPhotos("a.jpg"),
+        }}
+      />
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove photo 1" })
+    );
+    await save();
+
+    expect(onSubmit.mock.calls[0][0].photos).toEqual({ items: [], mainProductImgIdx: -1 });
+  });
+
+  it("has no limit on the number of photos", async () => {
+    render(
+      <ProductForm
+        onSubmit={vi.fn()}
+        initialValues={{
+          photos: storedPhotos(..."12345678".split("").map((n) => `${n}.jpg`)),
+        }}
+      />
+    );
+    await userEvent.upload(screen.getByLabelText("Choose photos"), [
+      await testPhoto("9.png"),
+      await testPhoto("10.png"),
+    ]);
+
+    expect(await screen.findByText("10 photos")).toBeInTheDocument();
+    expect(screen.queryByText(/You can add up to/)).toBeNull();
+    expect(screen.getByRole("button", { name: /Add photos/ })).toBeEnabled();
   });
 
   it("shows an error and keeps the form filled in when saving fails", async () => {
