@@ -82,7 +82,7 @@ function mockProduct(overrides: Partial<Product> = {}): Product {
     price: 9.99,
     stock: 5,
     tags: ["new"],
-    image: undefined,
+    photos: { items: [], mainProductImgIdx: 0 },
     isActive: true,
     saleCount: 0,
     createdAt: new Date().toISOString(),

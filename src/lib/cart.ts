@@ -1,4 +1,5 @@
 import { CartItem, Product } from "../types";
+import { mainPhoto } from "./utils";
 
 const STORAGE_KEY = "emma-craft-cart";
 
@@ -13,7 +14,7 @@ export function toCartItem(product: Product, quantity: number): CartItem {
     name: product.name,
     price: product.price,
     size: product.size,
-    image: product.image,
+    image: mainPhoto(product),
     quantity: clampQuantity(quantity),
   };
 }

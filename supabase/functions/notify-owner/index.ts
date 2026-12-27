@@ -1,3 +1,9 @@
+import {
+  type Attachment,
+  type ContactMessage,
+  MAX_REQUEST_BYTES,
+  sendContactWithPhotos,
+} from "./contactPhotos.ts";
 import type { Email } from "./emails.ts";
 import { type NotifyTable, notifyOwner } from "./notify.ts";
 
@@ -9,43 +15,78 @@ const EMAIL_FROM =
   Deno.env.get("EMAIL_FROM") ?? "Customized by Emma <onboarding@resend.dev>";
 const NOTIFY_OWNER_SECRET = Deno.env.get("NOTIFY_OWNER_SECRET");
 
-async function database(
-  table: NotifyTable,
-  id: string,
-  init: RequestInit = {}
-) {
-  const response = await fetch(
-    `${SUPABASE_URL}/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`,
-    {
-      ...init,
-      headers: {
-        apikey: SERVICE_ROLE_KEY!,
-        Authorization: `Bearer ${SERVICE_ROLE_KEY}`,
-        "Content-Type": "application/json",
-        ...init.headers,
-      },
-    }
-  );
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+};
+
+const reply = (status: number, body: unknown) =>
+  Response.json(body, { status, headers: CORS_HEADERS });
+
+async function database(path: string, init: RequestInit = {}) {
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: SERVICE_ROLE_KEY!,
+      Authorization: `Bearer ${SERVICE_ROLE_KEY}`,
+      "Content-Type": "application/json",
+      ...init.headers,
+    },
+  });
   if (!response.ok) {
     throw new Error(`Database ${response.status}: ${await response.text()}`);
   }
   return response;
 }
 
+const rowPath = (table: NotifyTable, id: string) =>
+  `${table}?id=eq.${encodeURIComponent(id)}`;
+
 async function loadRecord(table: NotifyTable, id: string) {
-  const rows = await (await database(table, id)).json();
+  const rows = await (await database(rowPath(table, id))).json();
   return rows[0] ?? null;
 }
 
 async function markEmailed(table: NotifyTable, id: string) {
-  await database(table, id, {
+  await database(rowPath(table, id), {
     method: "PATCH",
     headers: { Prefer: "return=minimal" },
     body: JSON.stringify({ email_sent: true }),
   });
 }
 
-async function sendEmail(email: Email, idempotencyKey: string) {
+async function countLastHour(senderEmail?: string) {
+  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const query = new URLSearchParams({
+    select: "id",
+    created_at: `gte.${since}`,
+    ...(senderEmail && { email: `eq.${senderEmail}` }),
+  });
+  const response = await database(`contact_messages?${query}`, {
+    method: "HEAD",
+    headers: { Prefer: "count=exact" },
+  });
+  const total = Number(response.headers.get("content-range")?.split("/")[1]);
+  if (Number.isNaN(total)) throw new Error("Database gave no message count");
+  return total;
+}
+
+// Saved as already emailed, so the trigger's call doesn't email it again.
+async function saveMessage(message: ContactMessage) {
+  await database("contact_messages", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({ ...message, email_sent: true }),
+  });
+}
+
+async function sendEmail(
+  email: Email,
+  idempotencyKey: string,
+  attachments?: Attachment[]
+) {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -60,6 +101,7 @@ async function sendEmail(email: Email, idempotencyKey: string) {
       subject: email.subject,
       html: email.html,
       text: email.text,
+      attachments,
     }),
   });
   if (!response.ok) {
@@ -67,18 +109,8 @@ async function sendEmail(email: Email, idempotencyKey: string) {
   }
 }
 
-Deno.serve(async (req) => {
-  if (
-    !NOTIFY_OWNER_SECRET ||
-    req.headers.get("x-notify-secret") !== NOTIFY_OWNER_SECRET
-  ) {
-    return new Response("Unauthorized", { status: 401 });
-  }
-  if (!RESEND_API_KEY || !OWNER_EMAIL || !SUPABASE_URL || !SERVICE_ROLE_KEY) {
-    console.error("RESEND_API_KEY and OWNER_EMAIL must be set");
-    return new Response("Not configured", { status: 500 });
-  }
-
+// From the database trigger, for a row that was just saved.
+async function handleSavedRow(req: Request) {
   try {
     const { table, id } = await req.json();
     const result = await notifyOwner(table, String(id), {
@@ -92,4 +124,55 @@ Deno.serve(async (req) => {
     console.error("notify-owner failed:", err);
     return Response.json({ error: String(err) }, { status: 500 });
   }
+}
+
+// From the contact form, open to anyone. The photos aren't stored, so they
+// can't come through the trigger.
+async function handleContactPhotos(req: Request) {
+  const length = Number(req.headers.get("content-length"));
+  if (!length) return reply(411, { error: "length_required" });
+  if (length > MAX_REQUEST_BYTES) return reply(413, { error: "too_large" });
+
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch {
+    return reply(400, { error: "invalid_message" });
+  }
+
+  try {
+    const { status, body } = await sendContactWithPhotos(form, {
+      countLastHour,
+      sendEmail,
+      saveMessage,
+    });
+    return reply(status, body);
+  } catch (err) {
+    console.error("notify-owner: contact photos failed:", err);
+    return reply(502, { error: "not_sent" });
+  }
+}
+
+const isPhotoForm = (req: Request) =>
+  req.method === "POST" &&
+  !req.headers.has("x-notify-secret") &&
+  !!req.headers.get("content-type")?.startsWith("multipart/form-data");
+
+Deno.serve((req) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: CORS_HEADERS });
+  }
+  const fromForm = isPhotoForm(req);
+  if (
+    !fromForm &&
+    (!NOTIFY_OWNER_SECRET ||
+      req.headers.get("x-notify-secret") !== NOTIFY_OWNER_SECRET)
+  ) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+  if (!RESEND_API_KEY || !OWNER_EMAIL || !SUPABASE_URL || !SERVICE_ROLE_KEY) {
+    console.error("RESEND_API_KEY and OWNER_EMAIL must be set");
+    return reply(500, { error: "not_configured" });
+  }
+  return fromForm ? handleContactPhotos(req) : handleSavedRow(req);
 });

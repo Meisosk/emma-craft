@@ -39,6 +39,7 @@ const product: Product = {
   price: 9.99,
   stock: 5,
   tags: [],
+  photos: { items: [], mainProductImgIdx: 0 },
   isActive: true,
   saleCount: 0,
   createdAt: new Date().toISOString(),

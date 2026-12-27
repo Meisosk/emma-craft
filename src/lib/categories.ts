@@ -1,4 +1,5 @@
 import { Product } from "../types";
+import { mainPhoto } from "./utils";
 
 export type ShopCategory = { tag: string; image?: string };
 
@@ -19,10 +20,10 @@ export function shopCategories(
 
   const usedProducts = new Set<string>();
   return tags.map((tag) => {
-    const withPhoto = visible.filter((p) => p.tags.includes(tag) && p.image);
+    const withPhoto = visible.filter((p) => p.tags.includes(tag) && mainPhoto(p));
     const pick =
       withPhoto.find((p) => !usedProducts.has(p.id)) ?? withPhoto[0];
     if (pick) usedProducts.add(pick.id);
-    return { tag, image: pick?.image };
+    return { tag, image: pick && mainPhoto(pick) };
   });
 }

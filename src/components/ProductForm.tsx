@@ -9,7 +9,7 @@ import {
   FormControlLabel,
   Switch,
 } from "@mui/material";
-import { ImageField, ImageFieldValue, TextField } from "sosk-ui-lib";
+import { PhotosField, PhotosFieldValue, TextField } from "sosk-ui-lib";
 import { ProductInput } from "../types";
 
 export type ProductFormValues = {
@@ -19,7 +19,7 @@ export type ProductFormValues = {
   stock: number;
   tags: string[];
   size: string;
-  image: ImageFieldValue | null;
+  photos: PhotosFieldValue;
   isActive: boolean;
 };
 
@@ -40,7 +40,7 @@ const emptyValues: ProductFormValues = {
   stock: 1,
   tags: [],
   size: "",
-  image: null,
+  photos: { items: [], mainUrl: null },
   isActive: true,
 };
 
@@ -60,6 +60,7 @@ export function ProductForm(props: ProductFormProps) {
     Partial<Record<keyof ProductFormValues, string>>
   >({});
   const [submitting, setSubmitting] = useState(false);
+  const [addingPhotos, setAddingPhotos] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const setField = <K extends keyof ProductFormValues>(
@@ -88,6 +89,7 @@ export function ProductForm(props: ProductFormProps) {
 
     setSubmitting(true);
     setSaveError(null);
+    const { items, mainUrl } = values.photos;
     try {
       const payload: ProductPayload = {
         name: values.name,
@@ -96,9 +98,10 @@ export function ProductForm(props: ProductFormProps) {
         stock: values.stock,
         tags: values.tags,
         size: values.size?.trim() || null,
-        ...(values.image?.base64.startsWith("data:")
-          ? { imageFile: await (await fetch(values.image.base64)).blob() }
-          : { image: values.image?.base64 ?? null }),
+        photos: {
+          items: items.map(({ url, file }) => file ?? url),
+          mainProductImgIdx: items.findIndex(({ url }) => url === mainUrl),
+        },
         isActive: values.isActive,
         saleCount: 0,
       };
@@ -200,12 +203,11 @@ export function ProductForm(props: ProductFormProps) {
             disabled={submitting}
           />
 
-          <ImageField
-            label="Product image"
-            value={values.image}
-            onChange={(img) => setField("image", img)}
-            error={Boolean(errors.image)}
-            helperText={errors.image}
+          <PhotosField
+            value={values.photos}
+            onChange={(photos) => setField("photos", photos)}
+            onBusyChange={setAddingPhotos}
+            helperText="Star the main photo, the one shown in the shop and the cart."
             disabled={submitting}
           />
 
@@ -246,7 +248,7 @@ export function ProductForm(props: ProductFormProps) {
         )}
         <Button
           onClick={handleSubmit}
-          disabled={submitting}
+          disabled={submitting || addingPhotos}
           variant="contained"
         >
           {submitLabel}

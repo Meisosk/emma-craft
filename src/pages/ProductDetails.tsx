@@ -16,6 +16,7 @@ import { useProducts } from "../hooks/useProducts";
 import HiddenChip from "../components/HiddenChip";
 import AddToCart from "../components/AddToCart";
 import ProductCard from "../components/ProductCard";
+import ProductPhotos from "../components/ProductPhotos";
 import { PRODUCT_GRID } from "../lib/constants";
 import { useTrackPageView } from "../hooks/useTrackPageView";
 import { pickRelatedProducts } from "../lib/relatedProducts";
@@ -123,31 +124,7 @@ export default function ProductDetails() {
       ) : !product ? null : (
         <>
           <Box sx={twoColumnSx}>
-            {product.image ? (
-              <Box
-                component="img"
-                src={product.image}
-                alt={product.name}
-                sx={{
-                  ...photoSx,
-                  objectFit: "cover",
-                  bgcolor: "background.tint",
-                }}
-              />
-            ) : (
-              <Box
-                sx={{
-                  ...photoSx,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  bgcolor: "background.tint",
-                  color: "text.secondary",
-                }}
-              >
-                <Typography>No Image Available</Typography>
-              </Box>
-            )}
+            <ProductPhotos key={product.id} product={product} />
 
             <Stack spacing={1.75}>
               <Box>

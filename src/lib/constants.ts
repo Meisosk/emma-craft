@@ -18,6 +18,8 @@ export const CONTACT_SUBJECTS = [
   "Other",
 ];
 
+export const MAX_MESSAGE_PHOTOS = 4;
+
 export const PRODUCT_GRID = {
   spacing: { xs: 2, md: 3 },
   gridSize: { xs: 6, md: 4 },

@@ -8,10 +8,11 @@ import {
   CONTACT_PHONE,
   CONTACT_SECTION_ID,
   CONTACT_SUBJECTS,
+  MAX_MESSAGE_PHOTOS,
 } from "../lib/constants";
 
-const handleContactSubmit = (data: ContactFormData) =>
-  sendContactMessage(data).then(() =>
+const handleContactSubmit = (data: ContactFormData, photos: Blob[]) =>
+  sendContactMessage(data, photos).then(() =>
     trackEvent(CONTACT_MESSAGE_SENT_EVENT, "/")
   );
 
@@ -65,6 +66,7 @@ export default function ContactSection() {
         <ContactForm
           onSubmit={handleContactSubmit}
           subjectOptions={CONTACT_SUBJECTS}
+          maxPhotos={MAX_MESSAGE_PHOTOS}
         />
       </Box>
     </Container>

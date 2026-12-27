@@ -2,14 +2,6 @@ import { supabase } from "./supabase";
 
 const BUCKET = "emma-craft-images";
 
-const EXTENSIONS: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/gif": "gif",
-  "image/svg+xml": "svg",
-};
-
 const storage = () => supabase.storage.from(BUCKET);
 
 const publicUrlPrefix = () => storage().getPublicUrl("").data.publicUrl;
@@ -21,8 +13,7 @@ export function storagePathFromUrl(url: string | null | undefined) {
 }
 
 export async function uploadProductImage(file: Blob) {
-  const ext = EXTENSIONS[file.type] ?? "jpg";
-  const path = `products/${crypto.randomUUID()}.${ext}`;
+  const path = `products/${crypto.randomUUID()}.jpg`;
   const { error } = await storage().upload(path, file, {
     contentType: file.type,
     cacheControl: "31536000",
