@@ -25,4 +25,4 @@ jobs:
           version: latest
 
       - name: Deploy notify-owner
-        run: supabase functions deploy notify-owner --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt
+        run: supabase functions deploy notify-owner --project-ref "$SUPABASE_PROJECT_ID" --no-verify-jwt --yes
