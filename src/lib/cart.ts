@@ -15,6 +15,8 @@ export function toCartItem(product: Product, quantity: number): CartItem {
     price: product.price,
     size: product.size,
     image: mainPhoto(product),
+    requiresPhotos: product.requiresPhotos,
+    requiresDescription: product.requiresDescription,
     quantity: clampQuantity(quantity),
   };
 }

@@ -13,6 +13,8 @@ interface ProductRow {
   sale_count: number;
   stock: number;
   is_active: boolean;
+  requires_photos?: boolean;
+  requires_description?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -49,6 +51,8 @@ function mapRowToProduct(row: ProductRow): Product {
     saleCount: row.sale_count,
     stock: row.stock,
     isActive: row.is_active,
+    requiresPhotos: row.requires_photos ?? false,
+    requiresDescription: row.requires_description ?? false,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -99,6 +103,8 @@ export async function createProduct(product: ProductFields) {
       sale_count: product.saleCount,
       stock: product.stock,
       is_active: product.isActive,
+      requires_photos: product.requiresPhotos,
+      requires_description: product.requiresDescription,
     })
     .select()
     .single();
@@ -135,6 +141,10 @@ export async function updateProduct(
   if (updates.saleCount !== undefined) dbUpdates.sale_count = updates.saleCount;
   if (updates.stock !== undefined) dbUpdates.stock = updates.stock;
   if (updates.isActive !== undefined) dbUpdates.is_active = updates.isActive;
+  if (updates.requiresPhotos !== undefined)
+    dbUpdates.requires_photos = updates.requiresPhotos;
+  if (updates.requiresDescription !== undefined)
+    dbUpdates.requires_description = updates.requiresDescription;
 
   return updateRow(id, dbUpdates);
 }

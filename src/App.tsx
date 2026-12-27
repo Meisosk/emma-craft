@@ -9,6 +9,7 @@ import NotFound from "./pages/NotFound";
 import ProductPage from "./pages/ProductDetails";
 import Help from "./pages/Help";
 import About from "./pages/About";
+import Order from "./pages/Order";
 import Layout from "./components/Layout";
 
 const SignIn = lazy(() => import("./pages/SignIn"));
@@ -27,6 +28,7 @@ export default function App() {
                   <Route path="/products/:id" element={<ProductPage />} />
                   <Route path="/help" element={<Help />} />
                   <Route path="/about" element={<About />} />
+                  <Route path="/order/:step?" element={<Order />} />
                 </Route>
                 <Route path="/signin" element={<SignIn />} />
                 <Route

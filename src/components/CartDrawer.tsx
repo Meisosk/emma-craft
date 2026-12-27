@@ -13,13 +13,11 @@ import {
 import { Link as RouterLink } from "react-router-dom";
 import CloseIcon from "@mui/icons-material/Close";
 import ShoppingCartOutlinedIcon from "@mui/icons-material/ShoppingCartOutlined";
-import CheckIcon from "@mui/icons-material/Check";
 import { useCart } from "../hooks/useCart";
 import { QuantityPicker, StatusPanel } from "sosk-ui-lib";
-import { CartItem, OrderCustomer, SubmittedOrderRequest } from "../types";
+import { CartItem } from "../types";
 import { MAX_QUANTITY } from "../lib/cart";
 import { PRODUCTS_SECTION_ID } from "../lib/constants";
-import OrderRequestForm from "./OrderRequestForm";
 import RemoveFromCartDialog from "./RemoveFromCartDialog";
 import { useTrackEvent } from "../hooks/useTrackEvent";
 import { ORDER_REQUEST_STARTED_EVENT } from "../lib/analytics";
@@ -29,65 +27,26 @@ interface CartDrawerProps {
   onClose: () => void;
 }
 
-type Step = "cart" | "details" | "sent";
-
-type SentSummary = {
-  name: string;
-  email: string;
-  missingCount: number;
-};
-
-const EMPTY_CUSTOMER: OrderCustomer = { name: "", email: "", phone: "", note: "" };
-
-const TITLES: Record<Step, string> = {
-  cart: "Your cart",
-  details: "Send order request",
-  sent: "Request sent",
-};
-
 export default function CartDrawer(props: CartDrawerProps) {
   const { open, onClose } = props;
-  const { items, count, total, setQuantity, remove, clear, refresh } = useCart();
+  const { items, count, total, setQuantity, remove, notice, setNotice } =
+    useCart();
   const trackEvent = useTrackEvent();
   const [pendingRemoval, setPendingRemoval] = useState<CartItem | null>(null);
   const [removalOpen, setRemovalOpen] = useState(false);
-  const [step, setStep] = useState<Step>("cart");
-  const [customer, setCustomer] = useState<OrderCustomer>(EMPTY_CUSTOMER);
-  const [sent, setSent] = useState<SentSummary | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const cartTitleId = useId();
 
   function handleClose() {
     onClose();
     setNotice(null);
-    setStep("cart");
-  }
-
-  function handleUnavailable() {
-    setNotice(
-      "The items in your cart are no longer available, so your request wasn't sent."
-    );
-    setStep("cart");
-    void refresh();
   }
 
   function handleProceed() {
-    setStep("details");
+    handleClose();
     trackEvent(ORDER_REQUEST_STARTED_EVENT, "/cart", {
       itemCount: count,
       total,
     });
-  }
-
-  function handleSent(order: SubmittedOrderRequest) {
-    setSent({
-      name: customer.name.trim(),
-      email: customer.email.trim(),
-      missingCount: items.length - order.items.length,
-    });
-    clear();
-    setCustomer(EMPTY_CUSTOMER);
-    setStep("sent");
   }
 
   return (
@@ -116,14 +75,14 @@ export default function CartDrawer(props: CartDrawerProps) {
             }}
           >
             <Typography id={cartTitleId} variant="h4" component="h2">
-              {TITLES[step]}
+              Your cart
             </Typography>
             <IconButton aria-label="Close cart" onClick={handleClose} edge="end">
               <CloseIcon />
             </IconButton>
           </Stack>
 
-          {notice && step === "cart" && (
+          {notice && (
             <Alert
               severity="warning"
               onClose={() => setNotice(null)}
@@ -133,38 +92,7 @@ export default function CartDrawer(props: CartDrawerProps) {
             </Alert>
           )}
 
-          {step === "sent" && sent ? (
-            <StatusPanel
-              icon={<CheckIcon sx={{ fontSize: 32 }} />}
-              title={`Thanks, ${sent.name}!`}
-              titleVariant="h4"
-              iconBackground="background.tint"
-              sx={{ flexGrow: 1 }}
-              actions={
-                <Button
-                  component={RouterLink}
-                  to={`/#${PRODUCTS_SECTION_ID}`}
-                  onClick={handleClose}
-                  variant="contained"
-                  size="large"
-                >
-                  Continue shopping
-                </Button>
-              }
-            >
-              <Typography color="text.secondary">
-                Your order request is on its way to Emma. She'll be in touch at{" "}
-                <strong>{sent.email}</strong> to arrange payment and pickup.
-              </Typography>
-              {sent.missingCount > 0 && (
-                <Typography color="text.secondary">
-                  {sent.missingCount === 1
-                    ? "One item is no longer available, so it wasn't included."
-                    : `${sent.missingCount} items are no longer available, so they weren't included.`}
-                </Typography>
-              )}
-            </StatusPanel>
-          ) : items.length === 0 ? (
+          {items.length === 0 ? (
             <StatusPanel
               icon={<ShoppingCartOutlinedIcon sx={{ fontSize: 30 }} />}
               title="Your cart is empty"
@@ -187,14 +115,6 @@ export default function CartDrawer(props: CartDrawerProps) {
                 Add something you love from the shop.
               </Typography>
             </StatusPanel>
-          ) : step === "details" ? (
-            <OrderRequestForm
-              customer={customer}
-              onChange={setCustomer}
-              onBack={() => setStep("cart")}
-              onSent={handleSent}
-              onUnavailable={handleUnavailable}
-            />
           ) : (
             <>
               <Stack
@@ -342,6 +262,8 @@ export default function CartDrawer(props: CartDrawerProps) {
                   and pickup.
                 </Typography>
                 <Button
+                  component={RouterLink}
+                  to="/order"
                   variant="contained"
                   size="large"
                   fullWidth

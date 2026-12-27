@@ -186,12 +186,9 @@ describe("product tracking", () => {
     renderWithProviders(<CartDrawer open onClose={vi.fn()} />);
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Proceed to order request" })
+      screen.getByRole("link", { name: "Proceed to order request" })
     );
 
-    expect(
-      await screen.findByRole("dialog", { name: "Send order request" })
-    ).toBeInTheDocument();
     await waitFor(() =>
       expect(insert).toHaveBeenCalledWith(
         expect.objectContaining({

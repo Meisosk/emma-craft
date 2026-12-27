@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   Alert,
   Box,
   Stack,
   Button,
   Autocomplete,
+  Checkbox,
   Chip,
   FormControlLabel,
   Switch,
+  Typography,
 } from "@mui/material";
 import { PhotosField, PhotosFieldValue, TextField } from "sosk-ui-lib";
 import { ProductInput } from "../types";
@@ -20,6 +22,8 @@ export type ProductFormValues = {
   tags: string[];
   size: string;
   photos: PhotosFieldValue;
+  requiresPhotos: boolean;
+  requiresDescription: boolean;
   isActive: boolean;
 };
 
@@ -41,6 +45,8 @@ const emptyValues: ProductFormValues = {
   tags: [],
   size: "",
   photos: { items: [], mainUrl: null },
+  requiresPhotos: false,
+  requiresDescription: false,
   isActive: true,
 };
 
@@ -62,6 +68,7 @@ export function ProductForm(props: ProductFormProps) {
   const [submitting, setSubmitting] = useState(false);
   const [addingPhotos, setAddingPhotos] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const requirementsId = useId();
 
   const setField = <K extends keyof ProductFormValues>(
     key: K,
@@ -102,6 +109,8 @@ export function ProductForm(props: ProductFormProps) {
           items: items.map(({ url, file }) => file ?? url),
           mainProductImgIdx: items.findIndex(({ url }) => url === mainUrl),
         },
+        requiresPhotos: values.requiresPhotos,
+        requiresDescription: values.requiresDescription,
         isActive: values.isActive,
         saleCount: 0,
       };
@@ -210,6 +219,42 @@ export function ProductForm(props: ProductFormProps) {
             helperText="Star the main photo, the one shown in the shop and the cart."
             disabled={submitting}
           />
+
+          <Stack
+            role="group"
+            aria-labelledby={requirementsId}
+            direction="row"
+            sx={{ alignItems: "center", flexWrap: "wrap", columnGap: 2 }}
+          >
+            <Typography
+              id={requirementsId}
+              sx={{ width: { xs: "100%", sm: "auto" } }}
+            >
+              Customers must add:
+            </Typography>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={values.requiresPhotos}
+                  onChange={(e) => setField("requiresPhotos", e.target.checked)}
+                  disabled={submitting}
+                />
+              }
+              label="Photos"
+            />
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={values.requiresDescription}
+                  onChange={(e) =>
+                    setField("requiresDescription", e.target.checked)
+                  }
+                  disabled={submitting}
+                />
+              }
+              label="Description"
+            />
+          </Stack>
 
           <FormControlLabel
             control={

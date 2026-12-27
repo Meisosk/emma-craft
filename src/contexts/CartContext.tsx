@@ -1,5 +1,5 @@
-import { createContext } from "react";
-import type { CartItem, Product } from "../types";
+import { createContext, type Dispatch, type SetStateAction } from "react";
+import type { CartItem, Product, OrderDraft } from "../types";
 
 export type CartContextValue = {
   items: CartItem[];
@@ -10,6 +10,10 @@ export type CartContextValue = {
   remove: (productId: string) => void;
   clear: () => void;
   refresh: () => Promise<void>;
+  draft: OrderDraft;
+  setDraft: Dispatch<SetStateAction<OrderDraft>>;
+  notice: string | null;
+  setNotice: (notice: string | null) => void;
 };
 
 export const CartContext = createContext<CartContextValue | undefined>(

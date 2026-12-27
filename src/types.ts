@@ -1,3 +1,5 @@
+import type { PhotoAttachment } from "sosk-ui-lib";
+
 export type PhotoList<T = string> = {
   items: T[];
   mainProductImgIdx: number;
@@ -14,6 +16,8 @@ export type Product = {
   saleCount: number;
   stock: number;
   isActive: boolean;
+  requiresPhotos?: boolean;
+  requiresDescription?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -24,6 +28,8 @@ export type CartItem = {
   price: number;
   size?: string;
   image?: string;
+  requiresPhotos?: boolean;
+  requiresDescription?: boolean;
   quantity: number;
 };
 
@@ -35,11 +41,22 @@ export type ProductInput = Omit<
   photos?: PhotoList<string | Blob>;
 };
 
+export type ItemRequest = {
+  text: string;
+  photos: PhotoAttachment[];
+};
+
 export type OrderCustomer = {
   name: string;
   email: string;
   phone: string;
   note: string;
+};
+
+export type OrderDraft = {
+  customer: OrderCustomer;
+  requests: Record<string, ItemRequest[]>;
+  allSame: Record<string, boolean>;
 };
 
 export type OrderRequestItem = {

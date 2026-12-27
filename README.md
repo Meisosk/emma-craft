@@ -11,11 +11,12 @@ An online shop for a small handmade gift business. Visitors browse products, add
 - Product pages with size, price and "You may also like" suggestions
 - Several photos per product, with a magnifier on hover and a full-screen view with zoom and swipe
 - A cart that is saved in the browser. Each time it opens, it refreshes prices and drops products that were hidden or deleted
-- An order request form. The request is saved, the owner is emailed, and the visitor sees a confirmation
+- An order request page in two steps: photos or a description for each product (a product can require either one, or both), or for each one when there are several of the same product, then the visitor's details. The request is saved, the owner is emailed, and the visitor sees a confirmation
 - A contact form that takes up to 4 photos, an About page, a help page and a list of upcoming craft markets
 
 **For the owner**
 - Add, edit and hide products right on the page, with photo upload to file storage
+- Mark a product as needing photos or a description from the customer
 - Choose a product's main photo in its form, and drag its photos into order on the product page
 - Manage upcoming market dates. Past dates drop off by themselves
 - Order requests with status tracking (to fulfil, in progress, ready, delivered, canceled), filters and search
@@ -56,7 +57,7 @@ Browser ──rpc──▶ submit_order_request (Postgres)
 
 Contact messages without photos go through the same trigger and function.
 
-Messages with photos go from the form straight to the same function, because the photos aren't saved in the database. The browser shrinks them first. Anyone can send these, so the function checks the number, size and real file type of the photos itself, and limits how many messages it accepts per hour. It emails the photos to the owner as attachments, then saves the message without them. The photos aren't stored anywhere. If the email fails, nothing is saved and the visitor is asked to try again.
+Messages with photos go from the form straight to the same function, because the photos aren't saved in the database. The browser shrinks them first. Anyone can send these, so the function checks the number, size and real file type of the photos itself, and limits how many messages it accepts per hour. It emails the photos to the owner as attachments, then saves the message without them. The photos aren't stored anywhere. If the email fails, nothing is saved and the visitor is asked to try again. Photos added to an order request are sent this way too, right after the order is saved, with one message for each product, or for each one when several of the same product are customized differently. What the visitor wrote is saved in the order's note.
 
 ## Testing and CI
 

@@ -1,12 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { CartItem, Product } from "../types";
 import { clampQuantity, loadCart, saveCart, toCartItem } from "../lib/cart";
+import { EMPTY_DRAFT } from "../lib/orderRequests";
 import { getProductsByIds } from "../lib/products";
 import { CartContext } from "./CartContext";
 
 export function CartProvider(props: { children: ReactNode }) {
   const { children } = props;
   const [items, setItems] = useState<CartItem[]>(loadCart);
+  const [draft, setDraft] = useState(EMPTY_DRAFT);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     saveCart(items);
@@ -70,6 +73,10 @@ export function CartProvider(props: { children: ReactNode }) {
         remove,
         clear,
         refresh,
+        draft,
+        setDraft,
+        notice,
+        setNotice,
       }}
     >
       {children}

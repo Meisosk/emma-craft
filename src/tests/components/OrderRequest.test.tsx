@@ -7,10 +7,13 @@ import type { AuthContextValue } from "../../contexts/AuthContext";
 import { CartProvider } from "../../contexts/CartProvider";
 import { ShopSearchProvider } from "../../contexts/ShopSearchProvider";
 import Layout from "../../components/Layout";
+import Order from "../../pages/Order";
 import type { CartItem } from "../../types";
+import { testPhoto } from "../testPhoto";
 
-const { inIds, rpc } = vi.hoisted(() => ({
+const { inIds, invoke, rpc } = vi.hoisted(() => ({
   inIds: vi.fn(),
+  invoke: vi.fn(),
   rpc: vi.fn(),
 }));
 
@@ -23,6 +26,7 @@ vi.mock("@supabase/supabase-js", () => ({
       insert: () => Promise.resolve({ error: null }),
       select: () => ({ in: inIds }),
     }),
+    functions: { invoke },
     rpc,
   }),
 }));
@@ -95,15 +99,16 @@ const mockRpc = (submitResult: unknown) =>
     )
   );
 
-const renderShop = () =>
+const renderShop = (path = "/") =>
   render(
     <AuthContext.Provider value={auth}>
       <CartProvider>
         <ShopSearchProvider>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[path]}>
             <Routes>
               <Route element={<Layout />}>
                 <Route path="/" element={<div>Home content</div>} />
+                <Route path="/order/:step?" element={<Order />} />
               </Route>
             </Routes>
           </MemoryRouter>
@@ -112,13 +117,47 @@ const renderShop = () =>
     </AuthContext.Provider>
   );
 
-const openRequestForm = async () => {
+const openPersonalize = async ({ allSame = true } = {}) => {
   await userEvent.click(screen.getByRole("button", { name: "Cart, 3 items" }));
   const drawer = await screen.findByRole("dialog", { name: "Your cart" });
   await userEvent.click(
-    within(drawer).getByRole("button", { name: "Proceed to order request" })
+    within(drawer).getByRole("link", { name: "Proceed to order request" })
   );
-  return screen.getByRole("dialog", { name: "Send order request" });
+  await screen.findByRole("heading", { name: "Personalize your items" });
+  const same = screen.getByRole<HTMLInputElement>("checkbox", {
+    name: "Make all 2 the same",
+  });
+  if (same.checked !== allSame) await userEvent.click(same);
+  return screen.getByRole("main");
+};
+
+const fieldsFor = (drawer: HTMLElement, name: string) =>
+  within(within(drawer).getByRole("listitem", { name }));
+
+const wishText = (drawer: HTMLElement, name: string) =>
+  fieldsFor(drawer, name).getByLabelText(/^How would you like this customized/);
+
+const addPhoto = async (drawer: HTMLElement, name: string, photo: string) => {
+  await userEvent.upload(
+    fieldsFor(drawer, name).getByLabelText("Choose photos to send"),
+    await testPhoto(photo)
+  );
+  await fieldsFor(drawer, name).findByRole("button", { name: `Remove ${photo}` });
+};
+
+const continueToDetails = async (drawer: HTMLElement) => {
+  await userEvent.click(within(drawer).getByRole("button", { name: "Continue" }));
+  await screen.findByRole("heading", { name: "Send order request" });
+  return screen.getByRole("main");
+};
+
+const openRequestForm = async () => {
+  const drawer = await openPersonalize();
+  for (const name of ["Candle", "Mug"]) {
+    await userEvent.clear(wishText(drawer, name));
+    await userEvent.type(wishText(drawer, name), `${name} idea`);
+  }
+  return continueToDetails(drawer);
 };
 
 const fillDetails = async (drawer: HTMLElement) => {
@@ -136,6 +175,7 @@ beforeEach(() => {
   inIds.mockReset();
   inIds.mockResolvedValue({ data: [row(candle), row(mug)], error: null });
   rpc.mockReset();
+  invoke.mockReset().mockResolvedValue({ data: {}, error: null });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -148,7 +188,7 @@ describe("Order request", () => {
     const drawer = await screen.findByRole("dialog", { name: "Your cart" });
 
     expect(
-      within(drawer).queryByRole("button", { name: "Proceed to order request" })
+      within(drawer).queryByRole("link", { name: "Proceed to order request" })
     ).not.toBeInTheDocument();
   });
 
@@ -160,21 +200,59 @@ describe("Order request", () => {
       within(drawer).getByRole("list", { name: "Your order" })
     ).getAllByRole("listitem");
     expect(summary).toHaveLength(2);
-    expect(summary[0]).toHaveTextContent("2 × Candle (8 in)$24.00");
-    expect(summary[1]).toHaveTextContent("1 × Mug$18.00");
+    expect(summary[0]).toHaveTextContent("2 × Candle (8 in)“Candle idea”$24.00");
+    expect(summary[1]).toHaveTextContent("1 × Mug“Mug idea”$18.00");
     expect(drawer).toHaveTextContent("$42.00");
   });
 
-  it("reopens on the cart and keeps the typed details", async () => {
+  it("keeps everything when the visitor goes back to the shop", async () => {
     renderShop();
-    const drawer = await openRequestForm();
-    await userEvent.type(within(drawer).getByLabelText(/^Name/), "Ann");
+    const personalize = await openPersonalize();
+    await userEvent.type(wishText(personalize, "Candle"), "Lavender");
+    await addPhoto(personalize, "Mug", "cat.png");
+    const page = await continueToDetails(personalize);
+    await userEvent.type(within(page).getByLabelText(/^Name/), "Ann");
+    await userEvent.click(within(page).getByRole("link", { name: "Back" }));
+    await userEvent.click(await screen.findByRole("link", { name: "Back to shop" }));
+    expect(screen.getByText("Home content")).toBeInTheDocument();
 
-    await userEvent.click(within(drawer).getByRole("button", { name: "Close cart" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const again = await openPersonalize();
+    expect(wishText(again, "Candle")).toHaveValue("Lavender");
+    const removeButton = { name: "Remove cat.png" };
+    expect(fieldsFor(again, "Mug").getByRole("button", removeButton)).toBeInTheDocument();
+    expect(fieldsFor(again, "Candle").queryByRole("button", removeButton)).toBeNull();
+    expect(
+      within(await continueToDetails(again)).getByLabelText(/^Name/)
+    ).toHaveValue("Ann");
+  });
 
-    const reopened = await openRequestForm();
-    expect(within(reopened).getByLabelText(/^Name/)).toHaveValue("Ann");
+  it("starts at the first step when the details page is opened directly", async () => {
+    renderShop("/order/details");
+    expect(
+      await screen.findByRole("heading", { name: "Personalize your items" })
+    ).toBeInTheDocument();
+  });
+
+  it("shows which step the visitor is on and what comes next", async () => {
+    renderShop();
+    const current = () => document.querySelector("main [aria-current=step]");
+
+    const personalize = await openPersonalize();
+    expect(within(personalize).getByText("Place order")).toBeInTheDocument();
+    expect(current()).toHaveTextContent("Personalize");
+
+    await userEvent.type(wishText(personalize, "Candle"), "Lavender");
+    await userEvent.type(wishText(personalize, "Mug"), "Blue");
+    await continueToDetails(personalize);
+    expect(current()).toHaveTextContent("Place order");
+  });
+
+  it("says the cart is empty when there's nothing to order", async () => {
+    localStorage.clear();
+    renderShop("/order");
+    expect(
+      await screen.findByRole("heading", { name: "Your cart is empty" })
+    ).toBeInTheDocument();
   });
 
   it("requires a name and a valid email", async () => {
@@ -200,26 +278,175 @@ describe("Order request", () => {
     await userEvent.click(within(drawer).getByRole("button", { name: "Send request" }));
 
     expect(
-      await screen.findByRole("dialog", { name: "Request sent" })
-    ).toHaveTextContent("Thanks, Ann!");
+      await screen.findByRole("heading", { name: "Thanks, Ann!" })
+    ).toBeInTheDocument();
     expect(submitCalls()[0][1]).toEqual({
       p_name: "Ann",
       p_email: "ann@example.com",
       p_phone: "",
-      p_note: "Blue please",
+      p_note: "Candle: Candle idea\nMug: Mug idea\n\nBlue please",
       p_items: [
         { product_id: "1", quantity: 2 },
         { product_id: "2", quantity: 1 },
       ],
     });
     expect(rpc).toHaveBeenCalledTimes(1);
+    expect(invoke).not.toHaveBeenCalled();
     expect(
       screen.getByRole("button", { name: "Cart, 0 items", hidden: true })
     ).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem("emma-craft-cart")!)).toEqual([]);
+    await waitFor(() =>
+      expect(JSON.parse(localStorage.getItem("emma-craft-cart")!)).toEqual([])
+    );
     expect(
       screen.getByRole("link", { name: "Continue shopping" })
     ).toHaveAttribute("href", "/#products");
+  });
+
+  it("needs nothing for products without requirements", async () => {
+    mockRpc(submitted([candle, mug]));
+    renderShop();
+    const page = await continueToDetails(await openPersonalize());
+    await fillDetails(page);
+    await userEvent.click(within(page).getByRole("button", { name: "Send request" }));
+
+    await screen.findByRole("heading", { name: "Thanks, Ann!" });
+    expect(submitCalls()[0][1].p_note).toBe("Blue please");
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("needs a photo when the product requires one", async () => {
+    inIds.mockResolvedValue({
+      data: [{ ...row(candle), requires_photos: true }, row(mug)],
+      error: null,
+    });
+    renderShop();
+    const drawer = await openPersonalize();
+    await fieldsFor(drawer, "Candle").findByLabelText(/^Photos\s*\*$/);
+    await userEvent.type(wishText(drawer, "Candle"), "Our dog");
+    await userEvent.type(wishText(drawer, "Mug"), "Blue");
+
+    await userEvent.click(within(drawer).getByRole("button", { name: "Continue" }));
+    expect(
+      fieldsFor(drawer, "Candle").getByText("Please add at least one photo.")
+    ).toBeInTheDocument();
+
+    await addPhoto(drawer, "Candle", "dog.png");
+    await continueToDetails(drawer);
+  });
+
+  it("needs a description when the product requires one", async () => {
+    inIds.mockResolvedValue({
+      data: [{ ...row(candle), requires_description: true }, row(mug)],
+      error: null,
+    });
+    renderShop();
+    const drawer = await openPersonalize();
+    await waitFor(() => expect(wishText(drawer, "Candle")).toBeRequired());
+    expect(wishText(drawer, "Mug")).not.toBeRequired();
+    await addPhoto(drawer, "Candle", "a.png");
+    await addPhoto(drawer, "Mug", "b.png");
+
+    await userEvent.click(within(drawer).getByRole("button", { name: "Continue" }));
+    expect(
+      fieldsFor(drawer, "Candle").getByText(
+        "Please describe how you'd like this customized."
+      )
+    ).toBeInTheDocument();
+    expect(wishText(drawer, "Candle")).toBeInvalid();
+    expect(wishText(drawer, "Mug")).toBeValid();
+
+    await userEvent.type(wishText(drawer, "Candle"), "Lavender");
+    await continueToDetails(drawer);
+  });
+
+  it("sends each item's photos separately, and says which ones failed", async () => {
+    mockRpc(submitted([candle, mug]));
+    invoke
+      .mockResolvedValueOnce({ data: {}, error: null })
+      .mockResolvedValueOnce({ data: null, error: new Error("down") });
+    renderShop();
+    const personalize = await openPersonalize();
+    await userEvent.type(wishText(personalize, "Candle"), "Our dog");
+    await addPhoto(personalize, "Candle", "dog.png");
+    await addPhoto(personalize, "Mug", "cat.png");
+    const drawer = await continueToDetails(personalize);
+    expect(drawer).toHaveTextContent("1 photo uploaded“Our dog”");
+    await fillDetails(drawer);
+    await userEvent.click(within(drawer).getByRole("button", { name: "Send request" }));
+
+    await screen.findByRole("heading", { name: "Thanks, Ann!" });
+    expect(
+      await screen.findByText(/your photos for Mug weren't/)
+    ).toBeInTheDocument();
+    expect(submitCalls()[0][1].p_note).toBe(
+      "Candle: Our dog (1 photo emailed separately)\nMug: (1 photo emailed separately)\n\nBlue please"
+    );
+    const messages = invoke.mock.calls.map(([, { body }]) => [
+      body.get("subject"),
+      body.get("message"),
+      body.getAll("photos").length,
+    ]);
+    expect(messages).toEqual([
+      ["Photos for Candle (order request)", "Our dog", 1],
+      ["Photos for Mug (order request)", "These photos are for Mug.", 1],
+    ]);
+  });
+
+  it("customizes each one of an item separately, unless they're all the same", async () => {
+    inIds.mockResolvedValue({
+      data: [{ ...row(candle), requires_description: true }, row(mug)],
+      error: null,
+    });
+    mockRpc(submitted([candle, mug]));
+    renderShop();
+    const personalize = await openPersonalize({ allSame: false });
+    await userEvent.type(wishText(personalize, "Mug"), "Blue");
+    expect(fieldsFor(personalize, "Mug").queryByRole("checkbox")).toBeNull();
+
+    const same = fieldsFor(personalize, "Candle").getByRole("checkbox", {
+      name: "Make all 2 the same",
+    });
+    expect(same).not.toBeChecked();
+    const unit = (name: string) =>
+      within(within(personalize).getByRole("group", { name }));
+    const text = (name: string) =>
+      unit(name).getByLabelText(/^How would you like this customized/);
+    await waitFor(() => expect(text("Candle #2")).toBeRequired());
+    await userEvent.type(text("Candle #1"), "For Ann");
+
+    await userEvent.click(
+      within(personalize).getByRole("button", { name: "Continue" })
+    );
+    expect(unit("Candle #1").queryByRole("alert")).toBeNull();
+    expect(unit("Candle #2").getByRole("alert")).toBeInTheDocument();
+
+    await userEvent.type(text("Candle #2"), "For Ben");
+    await userEvent.upload(
+      unit("Candle #2").getByLabelText("Choose photos to send"),
+      await testPhoto("ben.png")
+    );
+    await unit("Candle #2").findByRole("button", { name: "Remove ben.png" });
+    expect(unit("Candle #1").queryByRole("button", { name: /^Remove/ })).toBeNull();
+
+    await userEvent.click(same);
+    expect(wishText(personalize, "Candle")).toHaveValue("For Ann");
+    await userEvent.click(same);
+    expect(text("Candle #2")).toHaveValue("For Ben");
+
+    const page = await continueToDetails(personalize);
+    expect(page).toHaveTextContent("#1“For Ann”#21 photo uploaded“For Ben”");
+    await fillDetails(page);
+    await userEvent.click(within(page).getByRole("button", { name: "Send request" }));
+    await screen.findByRole("heading", { name: "Thanks, Ann!" });
+
+    expect(submitCalls()[0][1].p_note).toBe(
+      "Candle #1: For Ann\nCandle #2: For Ben (1 photo emailed separately)\nMug: Blue\n\nBlue please"
+    );
+    await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
+    expect(invoke.mock.calls[0][1].body.get("subject")).toBe(
+      "Photos for Candle #2 (order request)"
+    );
   });
 
   it("keeps the cart and shows an error when saving fails", async () => {
@@ -248,8 +475,8 @@ describe("Order request", () => {
     await userEvent.click(within(drawer).getByRole("button", { name: "Send request" }));
 
     expect(
-      await screen.findByRole("dialog", { name: "Request sent" })
-    ).toHaveTextContent("One item is no longer available");
+      await screen.findByText(/One item is no longer available/)
+    ).toBeInTheDocument();
   });
 
   it("explains when nothing in the cart is available any more", async () => {
@@ -261,12 +488,11 @@ describe("Order request", () => {
     inIds.mockResolvedValue({ data: [], error: null });
     await userEvent.click(within(drawer).getByRole("button", { name: "Send request" }));
 
-    const cart = await screen.findByRole("dialog", { name: "Your cart" });
     expect(
-      within(cart).getByText(/no longer available, so your request wasn't sent/)
+      await screen.findByText(/no longer available, so your request wasn't sent/)
     ).toBeInTheDocument();
-    await waitFor(() =>
-      expect(within(cart).getByText("Your cart is empty")).toBeInTheDocument()
-    );
+    expect(
+      await screen.findByRole("heading", { name: "Your cart is empty" })
+    ).toBeInTheDocument();
   });
 });

@@ -129,7 +129,7 @@ describe("contact form photos", () => {
     await waitFor(() => expect(attached()).toHaveLength(4));
     expect(screen.queryByText(LIMIT)).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Add photos" }));
+    await userEvent.click(screen.getByLabelText("Photos"));
     expect(screen.getByText(LIMIT)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Remove 2.png" }));

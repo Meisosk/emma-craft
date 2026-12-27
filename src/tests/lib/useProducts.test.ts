@@ -115,6 +115,21 @@ describe("reading product photos", () => {
   });
 });
 
+it("saves and reads what customers must add", async () => {
+  const products = await load(row(null));
+  const off = { requiresPhotos: false, requiresDescription: false };
+  const on = { requiresPhotos: true, requiresDescription: true };
+  expect(products.current.products[0]).toMatchObject(off);
+
+  await act(() => products.current.edit("1", on));
+
+  expect(db.saved[0]).toMatchObject({
+    requires_photos: true,
+    requires_description: true,
+  });
+  expect(products.current.products[0]).toMatchObject(on);
+});
+
 describe("saving product photos", () => {
   it("leaves the photo list out for a one-photo product", async () => {
     const products = await load(row(url("a.jpg")));

@@ -40,8 +40,9 @@ export default function Help() {
             >
               <li>Browse the shop and add the items you'd like to your cart.</li>
               <li>
-                Open your cart and send an order request with your name and
-                email. You can add a note with names, colors or dates.
+                Open your cart and proceed to the order request. Add photos or
+                describe what you'd like for each item, then send it with your
+                name and email.
               </li>
               <li>
                 Emma emails you to confirm the details and arrange payment and

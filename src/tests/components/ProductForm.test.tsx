@@ -119,6 +119,23 @@ describe("ProductForm", () => {
     );
   });
 
+  it.each([
+    ["Photos", "requiresPhotos"],
+    ["Description", "requiresDescription"],
+  ])("submits whether customers must add: %s", async (label, key) => {
+    const onSubmit = vi.fn();
+
+    render(<ProductForm onSubmit={onSubmit} />);
+    await fillRequired();
+    await save();
+    await userEvent.click(screen.getByRole("checkbox", { name: label }));
+    await save();
+
+    expect(
+      onSubmit.mock.calls.map(([payload]) => payload[key])
+    ).toEqual([false, true]);
+  });
+
   it("sends null when the size is cleared", async () => {
     const onSubmit = vi.fn();
 

@@ -41,8 +41,8 @@ function WelcomePage() {
     <Box>
       <HeroBanner
         eyebrow="Handmade gifts"
-        title="Find the Perfect Gift for Every Occasion"
-        subtitle="Discover unique and thoughtful gifts that will make your loved ones smile. From personalized treasures to timeless classics, we have something special for everyone."
+        title="Welcome to my shop!"
+        subtitle="Everything is made-to-order with care in Silver Spring, MD! Shop below to find the perfect piece for you (or someone else!), then put in an order request and I’ll be in touch about payment and pickup/shipping. I hope to hear from you soon!"
         imageSrc={bowlImage}
         imageAlt="Personalized gift bowl"
         imagePosition="left"
@@ -66,7 +66,7 @@ function WelcomePage() {
               variant="outlined"
               size="large"
             >
-              Request a custom order
+              Message Me
             </Button>
           </>
         }

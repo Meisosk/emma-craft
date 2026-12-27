@@ -1,14 +1,24 @@
 import {
   CartItem,
+  ItemRequest,
   OrderCustomer,
+  OrderDraft,
   OrderRequest,
   OrderRequestItem,
   OrderStatus,
   SubmittedOrderRequest,
 } from "../types";
+import { sendContactMessage } from "./contactMessages";
 import { supabase } from "./supabase";
 
 export const NO_AVAILABLE_ITEMS = "no_available_items";
+export const MAX_NOTE_LENGTH = 2000;
+export const EMPTY_REQUEST: ItemRequest = { text: "", photos: [] };
+export const EMPTY_DRAFT: OrderDraft = {
+  customer: { name: "", email: "", phone: "", note: "" },
+  requests: {},
+  allSame: {},
+};
 
 export type StatusColor = "secondary" | "warning" | "info" | "success" | "default";
 
@@ -89,6 +99,89 @@ export async function submitOrderRequest(
     total: Number(result.total),
     createdAt: result.created_at,
   };
+}
+
+export function requestProblem(item: CartItem, request = EMPTY_REQUEST) {
+  const photos = !!item.requiresPhotos && request.photos.length === 0;
+  const text = !!item.requiresDescription && !request.text.trim();
+  if (!photos && !text) return null;
+  const message = [
+    photos && "Please add at least one photo.",
+    text && "Please describe how you'd like this customized.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return { photos, text, message };
+}
+
+// Each one of an item has its own request, unless they're all the same.
+export function unitRequests(
+  item: Pick<CartItem, "productId" | "quantity">,
+  draft: OrderDraft
+) {
+  const { productId, quantity } = item;
+  return Array.from(
+    { length: draft.allSame[productId] ? 1 : quantity },
+    (_, i) => draft.requests[productId]?.[i] ?? EMPTY_REQUEST
+  );
+}
+
+export const unitName = (name: string, index: number, count: number) =>
+  count > 1 ? `${name} #${index + 1}` : name;
+
+export const photoCount = (count: number) =>
+  `${count} ${count === 1 ? "photo" : "photos"}`;
+
+// What was asked for on each item goes at the top of the order's note.
+export function orderNote(items: CartItem[], draft: OrderDraft) {
+  const lines = items.flatMap((item) =>
+    unitRequests(item, draft).flatMap(({ text, photos }, i, units) => {
+      const parts = [
+        text.trim(),
+        photos.length > 0 &&
+          `(${photoCount(photos.length)} emailed separately)`,
+      ].filter(Boolean);
+      const name = unitName(item.name, i, units.length);
+      return parts.length > 0 ? [`${name}: ${parts.join(" ")}`] : [];
+    })
+  );
+  return [lines.join("\n"), draft.customer.note.trim()]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+// Each item's photos go in their own message, so it's clear which is which.
+// Returns the names of the items whose photos couldn't be sent.
+export async function sendItemPhotos(
+  order: SubmittedOrderRequest,
+  draft: OrderDraft
+) {
+  const { customer } = draft;
+  const requests = order.items.flatMap((item) =>
+    unitRequests(item, draft).map((request, i, units) => ({
+      ...request,
+      name: unitName(item.name, i, units.length),
+    }))
+  );
+  const failed: string[] = [];
+  for (const { name, text, photos } of requests) {
+    if (photos.length === 0) continue;
+    try {
+      await sendContactMessage(
+        {
+          name: customer.name,
+          email: customer.email,
+          subject: `Photos for ${name} (order request)`,
+          message: text.trim() || `These photos are for ${name}.`,
+        },
+        photos.map((photo) => photo.file)
+      );
+    } catch (err) {
+      console.error(`Failed to send photos for ${name}:`, err);
+      failed.push(name);
+    }
+  }
+  return failed;
 }
 
 export async function getOrderRequests(): Promise<OrderRequest[]> {
