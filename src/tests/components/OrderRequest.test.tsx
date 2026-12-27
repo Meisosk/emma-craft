@@ -200,8 +200,8 @@ describe("Order request", () => {
       within(drawer).getByRole("list", { name: "Your order" })
     ).getAllByRole("listitem");
     expect(summary).toHaveLength(2);
-    expect(summary[0]).toHaveTextContent("2 × Candle (8 in)“Candle idea”$24.00");
-    expect(summary[1]).toHaveTextContent("1 × Mug“Mug idea”$18.00");
+    expect(summary[0]).toHaveTextContent("2 x Candle (8 in)“Candle idea”$24.00");
+    expect(summary[1]).toHaveTextContent("1 x Mug“Mug idea”$18.00");
     expect(drawer).toHaveTextContent("$42.00");
   });
 
