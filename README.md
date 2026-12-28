@@ -16,6 +16,7 @@ An online shop for a small handmade gift business. Visitors browse products, add
 
 **For the owner**
 - Add, edit and hide products right on the page, with photo upload to file storage
+- Give a product several sizes, each with its own price
 - Mark a product as needing photos or a description from the customer
 - Choose a product's main photo in its form, and drag its photos into order on the product page
 - Manage upcoming market dates. Past dates drop off by themselves

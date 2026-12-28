@@ -1,5 +1,6 @@
-import { PhotoList, Product, ProductInput } from "../types";
+import { PhotoList, Product, ProductInput, ProductSize } from "../types";
 import { supabase } from "./supabase";
+import { lowestPrice } from "./utils";
 
 interface ProductRow {
   id: string;
@@ -8,6 +9,7 @@ interface ProductRow {
   price: number;
   tags: string[];
   size: string | null;
+  sizes?: ProductSize[] | null;
   image: string | null;
   images?: string[] | null;
   sale_count: number;
@@ -39,14 +41,18 @@ function photoColumns(photos: PhotoList, previous?: PhotoList) {
   };
 }
 
+const sizeColumns = (sizes: ProductSize[]) => ({
+  sizes,
+  price: lowestPrice(sizes),
+});
+
 function mapRowToProduct(row: ProductRow): Product {
   return {
     id: row.id,
     name: row.name,
     description: row.description,
-    price: row.price,
     tags: row.tags,
-    size: row.size ?? undefined,
+    sizes: row.sizes ?? [{ size: row.size ?? "", price: row.price }],
     photos: readPhotos(row),
     saleCount: row.sale_count,
     stock: row.stock,
@@ -96,9 +102,8 @@ export async function createProduct(product: ProductFields) {
     .insert({
       name: product.name,
       description: product.description,
-      price: product.price,
+      ...sizeColumns(product.sizes),
       tags: product.tags,
-      size: product.size,
       ...(product.photos && photoColumns(product.photos)),
       sale_count: product.saleCount,
       stock: product.stock,
@@ -133,9 +138,9 @@ export async function updateProduct(
   if (updates.name !== undefined) dbUpdates.name = updates.name;
   if (updates.description !== undefined)
     dbUpdates.description = updates.description;
-  if (updates.price !== undefined) dbUpdates.price = updates.price;
   if (updates.tags !== undefined) dbUpdates.tags = updates.tags;
-  if (updates.size !== undefined) dbUpdates.size = updates.size;
+  if (updates.sizes !== undefined)
+    Object.assign(dbUpdates, sizeColumns(updates.sizes));
   if (updates.photos !== undefined)
     Object.assign(dbUpdates, photoColumns(updates.photos, previousPhotos));
   if (updates.saleCount !== undefined) dbUpdates.sale_count = updates.saleCount;

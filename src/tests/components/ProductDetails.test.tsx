@@ -67,7 +67,7 @@ const product: Product = {
   id: "42",
   name: "Widget",
   description: "A widget",
-  price: 9.99,
+  sizes: [{ size: "", price: 9.99 }],
   stock: 5,
   tags: [],
   photos: { items: [], mainProductImgIdx: 0 },
@@ -111,7 +111,7 @@ const renderPage = (shown: Product = product, value = auth) =>
 
 describe("ProductDetails", () => {
   it("shows the size when it's set", async () => {
-    renderPage({ ...product, size: "12 × 14 in" });
+    renderPage({ ...product, sizes: [{ size: "12 × 14 in", price: 9.99 }] });
     await screen.findByRole("heading", { name: "You may also like" });
 
     expect(screen.getByText("Size")).toBeInTheDocument();

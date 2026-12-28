@@ -1,6 +1,6 @@
 import { MediaCard } from "sosk-ui-lib";
 import { useAuth } from "../hooks/useAuth";
-import { mainPhoto } from "../lib/utils";
+import { lowestPrice, mainPhoto } from "../lib/utils";
 import { Product, ProductInput } from "../types";
 import ProductForm from "./ProductForm";
 import HiddenChip from "./HiddenChip";
@@ -30,6 +30,19 @@ export default function ProductCard(props: ProductCardProps) {
   const navigate = useNavigate();
 
   const canManage = !!effectiveUser && !!onEdit && !!onDelete;
+  const hasChoice = product.sizes.length > 1;
+  const sizes = product.sizes.map(({ size }) => size).join(", ");
+
+  const openProduct = () => {
+    trackEvent(PRODUCT_CLICK_EVENT, "/products", {
+      productId: product.id,
+      name: product.name,
+    });
+    // Pass the loaded product along so the details page can skip refetching it.
+    navigate(`/products/${product.id}`, {
+      state: { product, fromProductList },
+    });
+  };
 
   return (
     <MediaCard
@@ -40,21 +53,12 @@ export default function ProductCard(props: ProductCardProps) {
       imageAspectRatio="1 / 1"
       title={product.name}
       titleComponent="h3"
-      subtitle={product.size ? `Size: ${product.size}` : undefined}
-      highlight={`$${product.price.toFixed(2)}`}
+      subtitle={sizes && `${hasChoice ? "Sizes" : "Size"}: ${sizes}`}
+      highlight={`${hasChoice ? "From " : ""}$${lowestPrice(product.sizes).toFixed(2)}`}
       footer={!product.isActive ? <HiddenChip /> : undefined}
-      actions={<QuickAddToCart product={product} />}
+      actions={<QuickAddToCart product={product} onChooseSize={openProduct} />}
       sx={{ cursor: "pointer", bgcolor: "background.surface" }}
-      onClick={() => {
-        trackEvent(PRODUCT_CLICK_EVENT, "/products", {
-          productId: product.id,
-          name: product.name,
-        });
-        // Pass the loaded product along so the details page can skip refetching it.
-        navigate(`/products/${product.id}`, {
-          state: { product, fromProductList },
-        });
-      }}
+      onClick={openProduct}
       {...(canManage && {
         onEdit: async (payload: Record<string, unknown>) => {
           await onEdit(product.id, payload as Partial<ProductInput>);

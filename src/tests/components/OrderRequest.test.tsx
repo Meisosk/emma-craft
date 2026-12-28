@@ -132,7 +132,7 @@ const openPersonalize = async ({ allSame = true } = {}) => {
 };
 
 const fieldsFor = (drawer: HTMLElement, name: string) =>
-  within(within(drawer).getByRole("listitem", { name }));
+  within(within(drawer).getByRole("listitem", { name: new RegExp(`^${name}`) }));
 
 const wishText = (drawer: HTMLElement, name: string) =>
   fieldsFor(drawer, name).getByLabelText(/^How would you like this customized/);
@@ -284,10 +284,10 @@ describe("Order request", () => {
       p_name: "Ann",
       p_email: "ann@example.com",
       p_phone: "",
-      p_note: "Candle: Candle idea\nMug: Mug idea\n\nBlue please",
+      p_note: "Candle (8 in): Candle idea\nMug: Mug idea\n\nBlue please",
       p_items: [
-        { product_id: "1", quantity: 2 },
-        { product_id: "2", quantity: 1 },
+        { product_id: "1", size: "8 in", quantity: 2 },
+        { product_id: "2", size: null, quantity: 1 },
       ],
     });
     expect(rpc).toHaveBeenCalledTimes(1);
@@ -380,7 +380,7 @@ describe("Order request", () => {
       await screen.findByText(/your photos for Mug weren't/)
     ).toBeInTheDocument();
     expect(submitCalls()[0][1].p_note).toBe(
-      "Candle: Our dog (1 photo emailed separately)\nMug: (1 photo emailed separately)\n\nBlue please"
+      "Candle (8 in): Our dog (1 photo emailed separately)\nMug: (1 photo emailed separately)\n\nBlue please"
     );
     const messages = invoke.mock.calls.map(([, { body }]) => [
       body.get("subject"),
@@ -388,7 +388,7 @@ describe("Order request", () => {
       body.getAll("photos").length,
     ]);
     expect(messages).toEqual([
-      ["Photos for Candle (order request)", "Our dog", 1],
+      ["Photos for Candle (8 in) (order request)", "Our dog", 1],
       ["Photos for Mug (order request)", "These photos are for Mug.", 1],
     ]);
   });
@@ -412,27 +412,27 @@ describe("Order request", () => {
       within(within(personalize).getByRole("group", { name }));
     const text = (name: string) =>
       unit(name).getByLabelText(/^How would you like this customized/);
-    await waitFor(() => expect(text("Candle #2")).toBeRequired());
-    await userEvent.type(text("Candle #1"), "For Ann");
+    await waitFor(() => expect(text("Candle (8 in) #2")).toBeRequired());
+    await userEvent.type(text("Candle (8 in) #1"), "For Ann");
 
     await userEvent.click(
       within(personalize).getByRole("button", { name: "Continue" })
     );
-    expect(unit("Candle #1").queryByRole("alert")).toBeNull();
-    expect(unit("Candle #2").getByRole("alert")).toBeInTheDocument();
+    expect(unit("Candle (8 in) #1").queryByRole("alert")).toBeNull();
+    expect(unit("Candle (8 in) #2").getByRole("alert")).toBeInTheDocument();
 
-    await userEvent.type(text("Candle #2"), "For Ben");
+    await userEvent.type(text("Candle (8 in) #2"), "For Ben");
     await userEvent.upload(
-      unit("Candle #2").getByLabelText("Choose photos to send"),
+      unit("Candle (8 in) #2").getByLabelText("Choose photos to send"),
       await testPhoto("ben.png")
     );
-    await unit("Candle #2").findByRole("button", { name: "Remove ben.png" });
-    expect(unit("Candle #1").queryByRole("button", { name: /^Remove/ })).toBeNull();
+    await unit("Candle (8 in) #2").findByRole("button", { name: "Remove ben.png" });
+    expect(unit("Candle (8 in) #1").queryByRole("button", { name: /^Remove/ })).toBeNull();
 
     await userEvent.click(same);
     expect(wishText(personalize, "Candle")).toHaveValue("For Ann");
     await userEvent.click(same);
-    expect(text("Candle #2")).toHaveValue("For Ben");
+    expect(text("Candle (8 in) #2")).toHaveValue("For Ben");
 
     const page = await continueToDetails(personalize);
     expect(page).toHaveTextContent("#1“For Ann”#21 photo uploaded“For Ben”");
@@ -441,11 +441,11 @@ describe("Order request", () => {
     await screen.findByRole("heading", { name: "Thanks, Ann!" });
 
     expect(submitCalls()[0][1].p_note).toBe(
-      "Candle #1: For Ann\nCandle #2: For Ben (1 photo emailed separately)\nMug: Blue\n\nBlue please"
+      "Candle (8 in) #1: For Ann\nCandle (8 in) #2: For Ben (1 photo emailed separately)\nMug: Blue\n\nBlue please"
     );
     await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
     expect(invoke.mock.calls[0][1].body.get("subject")).toBe(
-      "Photos for Candle #2 (order request)"
+      "Photos for Candle (8 in) #2 (order request)"
     );
   });
 

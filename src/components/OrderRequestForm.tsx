@@ -11,6 +11,7 @@ import {
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import { TextField } from "sosk-ui-lib";
 import { useCart } from "../hooks/useCart";
+import { itemKey } from "../lib/cart";
 import {
   MAX_NOTE_LENGTH,
   NO_AVAILABLE_ITEMS,
@@ -95,7 +96,7 @@ function OrderSummary() {
         {items.map((item) => (
           <Stack
             component="li"
-            key={item.productId}
+            key={itemKey(item)}
             direction="row"
             spacing={1.5}
             sx={{ alignItems: "center" }}

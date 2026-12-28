@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ChangeEvent, ReactNode } from "react";
+import { useId, type ChangeEvent, type ReactNode } from "react";
 import ProductForm from "../../components/ProductForm";
 import { testPhoto } from "../testPhoto";
 
@@ -16,18 +16,20 @@ type TextFieldMockProps = {
 
 vi.mock("sosk-ui-lib", async (importOriginal) => ({
   ...(await importOriginal<typeof import("sosk-ui-lib")>()),
-  TextField: ({
+  TextField: function MockTextField({
     label,
     value,
     onChange,
     price,
     error,
     helperText,
-  }: TextFieldMockProps) => (
+  }: TextFieldMockProps) {
+    const id = useId();
+    return (
     <div>
-      <label htmlFor={label}>{label}</label>
+      <label htmlFor={id}>{label}</label>
       <input
-        id={label}
+        id={id}
         type={price ? "number" : "text"}
         aria-invalid={error}
         value={(value as string | number | undefined) ?? ""}
@@ -52,7 +54,8 @@ vi.mock("sosk-ui-lib", async (importOriginal) => ({
       />
       {helperText && <span>{helperText}</span>}
     </div>
-  ),
+    );
+  },
 }));
 
 const STORED = "https://example.supabase.co/storage/v1/object/public/b/";
@@ -99,7 +102,7 @@ describe("ProductForm", () => {
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
         name: "Widget",
-        price: 9.99,
+        sizes: [{ size: "", price: 9.99 }],
         stock: 1,
         isActive: true,
       })
@@ -115,7 +118,9 @@ describe("ProductForm", () => {
     await userEvent.click(screen.getByRole("button", { name: "Save product" }));
 
     expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ size: "12 × 14 in" })
+      expect.objectContaining({
+        sizes: [{ size: "12 × 14 in", price: 9.99 }],
+      })
     );
   });
 
@@ -136,20 +141,57 @@ describe("ProductForm", () => {
     ).toEqual([false, true]);
   });
 
-  it("sends null when the size is cleared", async () => {
+  it("submits several sizes, each with its own price", async () => {
+    const onSubmit = vi.fn();
+    render(<ProductForm onSubmit={onSubmit} />);
+    await fillRequired();
+    await userEvent.type(screen.getByLabelText("Size"), "10 in");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add another size" })
+    );
+    await save();
+    expect(screen.getByText("Size is required.")).toBeInTheDocument();
+    expect(screen.getByText("Valid price is required.")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getAllByLabelText("Size")[1], "10 IN");
+    await userEvent.type(screen.getAllByLabelText("Price")[1], "5");
+    await save();
+    expect(screen.getByText("This size is already listed.")).toBeInTheDocument();
+
+    await userEvent.clear(screen.getAllByLabelText("Size")[1]);
+    await userEvent.type(screen.getAllByLabelText("Size")[1], "8 in");
+    await save();
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        sizes: [
+          { size: "10 in", price: 9.99 },
+          { size: "8 in", price: 5 },
+        ],
+      })
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Remove size 2" }));
+    await save();
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sizes: [{ size: "10 in", price: 9.99 }] })
+    );
+  });
+
+  it("lets a single size be cleared", async () => {
     const onSubmit = vi.fn();
 
     render(
       <ProductForm
         onSubmit={onSubmit}
-        initialValues={{ name: "Widget", price: 9.99, size: "8 in" }}
+        initialValues={{ name: "Widget", sizes: [{ size: "8 in", price: 9.99 }] }}
       />
     );
     await userEvent.clear(screen.getByLabelText("Size"));
     await userEvent.click(screen.getByRole("button", { name: "Save product" }));
 
     expect(onSubmit).toHaveBeenCalledWith(
-      expect.objectContaining({ size: null })
+      expect.objectContaining({ sizes: [{ size: "", price: 9.99 }] })
     );
   });
 
@@ -182,7 +224,7 @@ describe("ProductForm", () => {
         onSubmit={onSubmit}
         initialValues={{
           name: "Widget",
-          price: 9.99,
+          sizes: [{ size: "", price: 9.99 }],
           photos: storedPhotos("a.jpg"),
         }}
       />
@@ -204,7 +246,7 @@ describe("ProductForm", () => {
         onSubmit={onSubmit}
         initialValues={{
           name: "Widget",
-          price: 9.99,
+          sizes: [{ size: "", price: 9.99 }],
           photos: storedPhotos("a.jpg", "b.jpg", "c.jpg"),
         }}
       />
@@ -251,7 +293,7 @@ describe("ProductForm", () => {
         onSubmit={onSubmit}
         initialValues={{
           name: "Widget",
-          price: 9.99,
+          sizes: [{ size: "", price: 9.99 }],
           photos: storedPhotos("a.jpg"),
         }}
       />

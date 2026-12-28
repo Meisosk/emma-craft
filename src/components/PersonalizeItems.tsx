@@ -13,6 +13,7 @@ import {
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import { PhotoAttachments, TextField, usePhotoAttachments } from "sosk-ui-lib";
 import { useCart } from "../hooks/useCart";
+import { itemKey, itemLabel } from "../lib/cart";
 import { MAX_MESSAGE_PHOTOS, PRODUCTS_SECTION_ID } from "../lib/constants";
 import {
   EMPTY_REQUEST,
@@ -38,7 +39,7 @@ function RequestFields(props: {
   ]);
 
   return (
-    <Box role="group" aria-label={title ?? item.name} data-problem={!!problem}>
+    <Box role="group" aria-label={title ?? itemLabel(item)} data-problem={!!problem}>
       {title && (
         <Typography component="h3" sx={{ fontWeight: 600, mb: 1 }}>
           {title}
@@ -80,20 +81,22 @@ function RequestFields(props: {
 
 function ItemCard(props: { item: CartItem; checked: boolean }) {
   const { item, checked } = props;
-  const { productId, name, quantity } = item;
+  const { quantity } = item;
+  const key = itemKey(item);
+  const name = itemLabel(item);
   const { draft, setDraft } = useCart();
 
   const changeRequest = (index: number, update: Update) =>
     setDraft((prev) => {
-      const next = [...(prev.requests[productId] ?? [])];
+      const next = [...(prev.requests[key] ?? [])];
       next[index] = update(next[index] ?? EMPTY_REQUEST);
-      return { ...prev, requests: { ...prev.requests, [productId]: next } };
+      return { ...prev, requests: { ...prev.requests, [key]: next } };
     });
 
   const setAllSame = (allSame: boolean) =>
     setDraft((prev) => ({
       ...prev,
-      allSame: { ...prev.allSame, [productId]: allSame },
+      allSame: { ...prev.allSame, [key]: allSame },
     }));
 
   return (
@@ -143,7 +146,7 @@ function ItemCard(props: { item: CartItem; checked: boolean }) {
                   control={
                     <Checkbox
                       size="small"
-                      checked={!!draft.allSame[productId]}
+                      checked={!!draft.allSame[key]}
                       onChange={(e) => setAllSame(e.target.checked)}
                     />
                   }
@@ -213,7 +216,7 @@ export default function PersonalizeItems(props: { onContinue: () => void }) {
         sx={{ listStyle: "none", m: 0, p: 0 }}
       >
         {items.map((item) => (
-          <ItemCard key={item.productId} item={item} checked={checked} />
+          <ItemCard key={itemKey(item)} item={item} checked={checked} />
         ))}
       </Stack>
       <Button

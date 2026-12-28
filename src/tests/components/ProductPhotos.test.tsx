@@ -38,7 +38,7 @@ const [red, green, blue] = ["red", "green", "blue"].map((c) => photo(c));
 const product: Product = {
   id: "7",
   name: "Bowl",
-  price: 5,
+  sizes: [{ size: "", price: 5 }],
   tags: [],
   photos: { items: [red, green, blue], mainProductImgIdx: 0 },
   saleCount: 0,

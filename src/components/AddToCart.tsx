@@ -3,12 +3,15 @@ import { Button, Stack, Typography } from "@mui/material";
 import CheckIcon from "@mui/icons-material/Check";
 import { QuantityPicker } from "sosk-ui-lib";
 import { useAddToCart } from "../hooks/useAddToCart";
-import { Product } from "../types";
+import { Product, ProductSize } from "../types";
 import { MAX_QUANTITY } from "../lib/cart";
 
-export default function AddToCart(props: { product: Product }) {
-  const { product } = props;
-  const { added, addToCart } = useAddToCart(product);
+export default function AddToCart(props: {
+  product: Product;
+  option: ProductSize;
+}) {
+  const { product, option } = props;
+  const { added, addToCart } = useAddToCart(product, option);
   const [quantity, setQuantity] = useState(1);
 
   function handleAdd() {
@@ -52,10 +55,15 @@ export default function AddToCart(props: { product: Product }) {
   );
 }
 
-export function QuickAddToCart(props: { product: Product }) {
-  const { product } = props;
-  const { added, addToCart } = useAddToCart(product);
-  const label = added ? "Added" : "Add to cart";
+export function QuickAddToCart(props: {
+  product: Product;
+  onChooseSize: () => void;
+}) {
+  const { product, onChooseSize } = props;
+  const { added, addToCart } = useAddToCart(product, product.sizes[0]);
+  const hasChoice = product.sizes.length > 1;
+  const addLabel = added ? "Added" : "Add to cart";
+  const label = hasChoice ? "Choose size" : addLabel;
 
   return (
     <Button
@@ -63,7 +71,7 @@ export function QuickAddToCart(props: { product: Product }) {
       variant="outlined"
       aria-label={`${label}: ${product.name}`}
       startIcon={added ? <CheckIcon fontSize="small" /> : undefined}
-      onClick={() => addToCart(1)}
+      onClick={() => (hasChoice ? onChooseSize() : addToCart(1))}
       sx={{
         minHeight: 44,
         bgcolor: "background.surface",

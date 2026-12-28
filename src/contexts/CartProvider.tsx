@@ -1,6 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { CartItem, Product } from "../types";
-import { clampQuantity, loadCart, saveCart, toCartItem } from "../lib/cart";
+import type { CartItem, Product, ProductSize } from "../types";
+import {
+  clampQuantity,
+  itemKey,
+  loadCart,
+  refreshItem,
+  saveCart,
+  toCartItem,
+} from "../lib/cart";
 import { EMPTY_DRAFT } from "../lib/orderRequests";
 import { getProductsByIds } from "../lib/products";
 import { CartContext } from "./CartContext";
@@ -15,30 +22,32 @@ export function CartProvider(props: { children: ReactNode }) {
     saveCart(items);
   }, [items]);
 
-  function add(product: Product, quantity: number) {
+  function add(product: Product, option: ProductSize, quantity: number) {
+    const added = toCartItem(product, option, quantity);
+    const key = itemKey(added);
     setItems((prev) =>
-      prev.some((item) => item.productId === product.id)
+      prev.some((item) => itemKey(item) === key)
         ? prev.map((item) =>
-            item.productId === product.id
-              ? toCartItem(product, item.quantity + quantity)
+            itemKey(item) === key
+              ? toCartItem(product, option, item.quantity + quantity)
               : item
           )
-        : [...prev, toCartItem(product, quantity)]
+        : [...prev, added]
     );
   }
 
-  function setQuantity(productId: string, quantity: number) {
+  function setQuantity(key: string, quantity: number) {
     setItems((prev) =>
       prev.map((item) =>
-        item.productId === productId
+        itemKey(item) === key
           ? { ...item, quantity: clampQuantity(quantity) }
           : item
       )
     );
   }
 
-  function remove(productId: string) {
-    setItems((prev) => prev.filter((item) => item.productId !== productId));
+  function remove(key: string) {
+    setItems((prev) => prev.filter((item) => itemKey(item) !== key));
   }
 
   function clear() {
@@ -51,12 +60,7 @@ export function CartProvider(props: { children: ReactNode }) {
       const products = await getProductsByIds(
         items.map((item) => item.productId)
       );
-      setItems((prev) =>
-        prev.flatMap((item) => {
-          const product = products.find((p) => p.id === item.productId);
-          return product ? [toCartItem(product, item.quantity)] : [];
-        })
-      );
+      setItems((prev) => prev.flatMap((item) => refreshItem(item, products)));
     } catch (err) {
       console.error("Failed to refresh cart:", err);
     }

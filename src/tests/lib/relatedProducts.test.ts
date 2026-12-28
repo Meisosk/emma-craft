@@ -6,7 +6,7 @@ function mockProduct(overrides: Partial<Product>): Product {
   return {
     id: "1",
     name: "Widget",
-    price: 9.99,
+    sizes: [{ size: "", price: 9.99 }],
     stock: 5,
     tags: [],
     photos: { items: [], mainProductImgIdx: 0 },

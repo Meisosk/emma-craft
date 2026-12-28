@@ -45,7 +45,7 @@ const product: Product = {
   id: "7",
   name: "Widget",
   description: "A widget",
-  price: 9.99,
+  sizes: [{ size: "", price: 9.99 }],
   stock: 5,
   tags: [],
   photos: { items: [], mainProductImgIdx: 0 },
@@ -110,7 +110,7 @@ describe("product tracking", () => {
 
   it("records an add to cart with the quantity", async () => {
     signedOut();
-    renderWithProviders(<AddToCart product={product} />);
+    renderWithProviders(<AddToCart product={product} option={product.sizes[0]} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Add to Cart" }));
 
@@ -134,7 +134,7 @@ describe("product tracking", () => {
           onEdit={vi.fn()}
           onDelete={vi.fn()}
         />
-        <AddToCart product={product} />
+        <AddToCart product={product} option={product.sizes[0]} />
       </>
     );
 
@@ -265,7 +265,7 @@ describe("tracking in the background", () => {
   it("doesn't hold up or break the page when tracking fails", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     getSession.mockRejectedValue(new Error("offline"));
-    renderWithProviders(<AddToCart product={product} />);
+    renderWithProviders(<AddToCart product={product} option={product.sizes[0]} />);
 
     await userEvent.click(screen.getByRole("button", { name: "Add to Cart" }));
 
