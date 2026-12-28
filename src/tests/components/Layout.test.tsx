@@ -65,6 +65,15 @@ describe("Layout", () => {
     );
   });
 
+  it("has a Home link in the header", () => {
+    renderAt("/products/1");
+
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
+      "href",
+      "/"
+    );
+  });
+
   it("takes a search made on another page to the product list", async () => {
     renderAt("/products/1");
 

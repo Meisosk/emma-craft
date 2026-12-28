@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { useParams, Link, useLocation, useNavigate } from "react-router";
 import {
   Alert,
@@ -6,11 +6,12 @@ import {
   Breadcrumbs,
   Container,
   Link as MuiLink,
+  MenuItem,
   Skeleton,
   Stack,
   Typography,
 } from "@mui/material";
-import { DetailList, ItemGrid } from "sosk-ui-lib";
+import { DetailList, ItemGrid, TextField } from "sosk-ui-lib";
 import { useProduct } from "../hooks/useProduct";
 import { useProducts } from "../hooks/useProducts";
 import HiddenChip from "../components/HiddenChip";
@@ -70,6 +71,10 @@ function RelatedProducts(props: { product: Product }) {
 export default function ProductDetails() {
   const { id } = useParams<{ id: string }>();
   const { product, loading, error } = useProduct(id);
+  const sizeId = useId();
+  const [size, setSize] = useState("");
+  const option =
+    product?.sizes.find((choice) => choice.size === size) ?? product?.sizes[0];
   // One bucket for all product pages so the admin's per-page chart stays
   // readable; which products get clicked is tracked by ProductCard.
   useTrackPageView("/products");
@@ -121,7 +126,7 @@ export default function ProductDetails() {
         </Box>
       ) : error ? (
         <Alert severity="error">{error}</Alert>
-      ) : !product ? null : (
+      ) : !product || !option ? null : (
         <>
           <Box sx={twoColumnSx}>
             <ProductPhotos key={product.id} product={product} />
@@ -149,7 +154,7 @@ export default function ProductDetails() {
               <Typography
                 sx={{ color: "primary.main", fontSize: 26, fontWeight: 700 }}
               >
-                ${product.price.toFixed(2)}
+                ${option.price.toFixed(2)}
               </Typography>
               {!product.isActive && (
                 <Box>
@@ -161,18 +166,35 @@ export default function ProductDetails() {
                   {product.description}
                 </Typography>
               )}
-              <DetailList
-                items={
-                  product.size ? [{ label: "Size", value: product.size }] : []
-                }
-                sx={{
-                  py: 1.75,
-                  borderBlock: 1,
-                  borderColor: "divider",
-                  fontSize: 15,
-                }}
-              />
-              <AddToCart key={product.id} product={product} />
+              {product.sizes.length === 1 ? (
+                <DetailList
+                  items={
+                    option.size ? [{ label: "Size", value: option.size }] : []
+                  }
+                  sx={{
+                    py: 1.75,
+                    borderBlock: 1,
+                    borderColor: "divider",
+                    fontSize: 15,
+                  }}
+                />
+              ) : (
+                <TextField
+                  select
+                  id={sizeId}
+                  label="Size"
+                  value={option.size}
+                  onChange={(e) => setSize(e.target.value)}
+                  slotProps={{ select: { labelId: `${sizeId}-label` } }}
+                >
+                  {product.sizes.map(({ size, price }) => (
+                    <MenuItem key={size} value={size}>
+                      {size} – ${price.toFixed(2)}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              )}
+              <AddToCart key={product.id} product={product} option={option} />
               <Typography variant="body2" color="text.secondary">
                 Nothing is paid online. Emma will be in touch to arrange payment
                 and pickup.

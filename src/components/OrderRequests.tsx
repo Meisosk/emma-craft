@@ -15,6 +15,7 @@ import {
 import SearchIcon from "@mui/icons-material/Search";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
+import { itemKey } from "../lib/cart";
 import {
   getOrderRequests,
   ORDER_STATUSES,
@@ -270,7 +271,7 @@ export default function OrderRequests() {
                 <Stack spacing={0.5}>
                   {request.items.map((item) => (
                     <Stack
-                      key={item.productId}
+                      key={itemKey(item)}
                       direction="row"
                       spacing={2}
                       sx={{ justifyContent: "space-between" }}

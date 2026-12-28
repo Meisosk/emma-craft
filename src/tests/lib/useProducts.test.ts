@@ -130,6 +130,22 @@ it("saves and reads what customers must add", async () => {
   expect(products.current.products[0]).toMatchObject(on);
 });
 
+it("saves and reads a product's sizes", async () => {
+  const products = await load({ ...row(null), size: "8 in", price: 20 });
+  expect(products.current.products[0].sizes).toEqual([
+    { size: "8 in", price: 20 },
+  ]);
+  const sizes = [
+    { size: "10 in", price: 32 },
+    { size: "8 in", price: 24 },
+  ];
+
+  await act(() => products.current.edit("1", { sizes }));
+
+  expect(db.saved[0]).toMatchObject({ sizes, price: 24 });
+  expect(products.current.products[0].sizes).toEqual(sizes);
+});
+
 describe("saving product photos", () => {
   it("leaves the photo list out for a one-photo product", async () => {
     const products = await load(row(url("a.jpg")));
@@ -230,7 +246,7 @@ describe("saving product photos", () => {
       expect(
         products.current.add({
           name: "Vase",
-          price: 5,
+          sizes: [{ size: "", price: 5 }],
           stock: 1,
           tags: [],
           isActive: true,

@@ -46,7 +46,7 @@ const product: Product = {
   id: "42",
   name: "Widget",
   description: "A widget",
-  price: 9.99,
+  sizes: [{ size: "", price: 9.99 }],
   stock: 5,
   tags: [],
   photos: { items: [], mainProductImgIdx: 0 },
@@ -88,14 +88,14 @@ const row = (item: CartItem) => ({
 const storeCart = (items: CartItem[]) =>
   localStorage.setItem("emma-craft-cart", JSON.stringify(items));
 
-const renderShop = (path = "/") =>
+const renderShop = (path = "/", shown = product) =>
   render(
     <AuthContext.Provider value={auth}>
       <CartProvider>
         <ShopSearchProvider>
           <MemoryRouter
             initialEntries={[
-              path === "/" ? path : { pathname: path, state: { product } },
+              path === "/" ? path : { pathname: path, state: { product: shown } },
             ]}
           >
             <Routes>
@@ -160,6 +160,53 @@ describe("Add to Cart", () => {
     expect(
       within(rows[0]).getByRole("status", { name: "Widget quantity" })
     ).toHaveTextContent("3");
+  });
+
+  it("keeps each size on its own line with its own price", async () => {
+    const sizes = [
+      { size: "8 in", price: 10 },
+      { size: "10 in", price: 15 },
+    ];
+    const sized = { ...row(candle), id: "42", name: "Widget", price: 10, sizes };
+    inIds.mockResolvedValue({ data: [sized], error: null });
+    renderShop("/products/42", { ...product, sizes });
+
+    await userEvent.click(screen.getByRole("button", { name: "Add to Cart" }));
+    await userEvent.click(screen.getByRole("combobox", { name: "Size" }));
+    await userEvent.click(screen.getByRole("option", { name: "10 in – $15.00" }));
+    expect(screen.getByText("$15.00")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Added" }));
+
+    const drawer = await openCart("2 items");
+    await waitFor(() => expect(inIds).toHaveBeenCalled());
+    expect(within(drawer).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(drawer).getByTestId("cart-total")).toHaveTextContent("$25.00");
+
+    await userEvent.click(
+      within(drawer).getByRole("button", {
+        name: "Increase Widget (10 in) quantity",
+      })
+    );
+    expect(within(drawer).getByTestId("cart-total")).toHaveTextContent("$40.00");
+  });
+
+  it("drops a size that's no longer sold", async () => {
+    storeCart([
+      { ...candle, size: "8 in" },
+      { ...candle, size: "10 in" },
+    ]);
+    const sizes = [
+      { size: "10 in", price: 20 },
+      { size: "12 in", price: 30 },
+    ];
+    inIds.mockResolvedValue({ data: [{ ...row(candle), sizes }], error: null });
+    renderShop();
+
+    const drawer = await openCart("4 items");
+    await waitFor(() =>
+      expect(within(drawer).getAllByRole("listitem")).toHaveLength(1)
+    );
+    expect(within(drawer).getByTestId("cart-total")).toHaveTextContent("$40.00");
   });
 
   it("keeps the cart after a reload", async () => {

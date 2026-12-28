@@ -79,7 +79,7 @@ function mockProduct(overrides: Partial<Product> = {}): Product {
     id: "1",
     name: "Widget",
     description: "A widget",
-    price: 9.99,
+    sizes: [{ size: "", price: 9.99 }],
     stock: 5,
     tags: ["new"],
     photos: { items: [], mainProductImgIdx: 0 },
@@ -96,19 +96,19 @@ const product = mockProduct();
 const productA = mockProduct({
   id: "1",
   name: "Banana Cream",
-  price: 5,
+  sizes: [{ size: "", price: 5 }],
   createdAt: "2023-01-01T00:00:00.000Z",
 });
 const productB = mockProduct({
   id: "2",
   name: "Apple Pie",
-  price: 15,
+  sizes: [{ size: "", price: 15 }],
   createdAt: "2024-06-01T00:00:00.000Z",
 });
 const productC = mockProduct({
   id: "3",
   name: "Cherry Tart",
-  price: 10,
+  sizes: [{ size: "", price: 10 }],
   createdAt: "2022-03-01T00:00:00.000Z",
 });
 

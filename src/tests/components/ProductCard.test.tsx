@@ -36,7 +36,7 @@ const product: Product = {
   id: "7",
   name: "Widget",
   description: "A widget",
-  price: 9.99,
+  sizes: [{ size: "", price: 9.99 }],
   stock: 5,
   tags: [],
   photos: { items: [], mainProductImgIdx: 0 },
@@ -46,7 +46,10 @@ const product: Product = {
   updatedAt: new Date().toISOString(),
 };
 
-function renderCard(onDelete = vi.fn().mockResolvedValue(undefined)) {
+function renderCard(
+  onDelete = vi.fn().mockResolvedValue(undefined),
+  shown = product
+) {
   render(
     <MemoryRouter>
       <AuthContext.Provider value={auth}>
@@ -56,7 +59,7 @@ function renderCard(onDelete = vi.fn().mockResolvedValue(undefined)) {
               path="/"
               element={
                 <ProductCard
-                  product={product}
+                  product={shown}
                   existingTags={[]}
                   onEdit={vi.fn().mockResolvedValue(undefined)}
                   onDelete={onDelete}
@@ -81,6 +84,25 @@ const savedCart = () =>
 beforeEach(() => localStorage.clear());
 
 describe("ProductCard", () => {
+  it("shows every size and sends the visitor to choose one", async () => {
+    renderCard(undefined, {
+      ...product,
+      sizes: [
+        { size: "8 in", price: 24 },
+        { size: "10 in", price: 32 },
+      ],
+    });
+    expect(screen.getByText("Sizes: 8 in, 10 in")).toBeInTheDocument();
+    expect(screen.getByText("From $24.00")).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Choose size: Widget" })
+    );
+
+    expect(screen.getByText("Details page")).toBeInTheDocument();
+    expect(savedCart()).toEqual([]);
+  });
+
   it("opens the product when the card is clicked", async () => {
     renderCard();
 

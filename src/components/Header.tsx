@@ -49,7 +49,7 @@ export default function Header(props: { wide: boolean }) {
               fontStyle: "italic",
               fontWeight: 600,
               fontSize: {
-                xs: "1.5rem",
+                xs: "clamp(1rem, calc(11.7vw - 1.35rem), 1.5rem)",
                 sm: "clamp(1.875rem, 3.8vw, 2.5rem)",
               },
               lineHeight: 1,
@@ -77,6 +77,15 @@ export default function Header(props: { wide: boolean }) {
           spacing={wide ? 2.5 : 1.5}
           sx={{ alignItems: "center", justifyContent: "flex-end" }}
         >
+          <Link
+            component={RouterLink}
+            to="/"
+            color="inherit"
+            underline="hover"
+            sx={{ fontWeight: 600 }}
+          >
+            Home
+          </Link>
           <Link
             component={RouterLink}
             to="/about"

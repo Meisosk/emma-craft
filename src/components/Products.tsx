@@ -26,6 +26,7 @@ import ProductForm from "./ProductForm";
 import { useTrackEvent } from "../hooks/useTrackEvent";
 import { TAG_FILTER_EVENT } from "../lib/analytics";
 import { PRODUCT_GRID } from "../lib/constants";
+import { lowestPrice } from "../lib/utils";
 
 export interface ProductsViewProps {
   products: Product[];
@@ -89,9 +90,9 @@ function sortProducts(products: Product[], sortBy: SortOption): Product[] {
           new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
       );
     case "price-asc":
-      return sorted.sort((a, b) => a.price - b.price);
+      return sorted.sort((a, b) => lowestPrice(a.sizes) - lowestPrice(b.sizes));
     case "price-desc":
-      return sorted.sort((a, b) => b.price - a.price);
+      return sorted.sort((a, b) => lowestPrice(b.sizes) - lowestPrice(a.sizes));
   }
 }
 

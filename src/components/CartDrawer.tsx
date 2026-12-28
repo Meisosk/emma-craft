@@ -16,7 +16,7 @@ import ShoppingCartOutlinedIcon from "@mui/icons-material/ShoppingCartOutlined";
 import { useCart } from "../hooks/useCart";
 import { QuantityPicker, StatusPanel } from "sosk-ui-lib";
 import { CartItem } from "../types";
-import { MAX_QUANTITY } from "../lib/cart";
+import { itemKey, itemLabel, MAX_QUANTITY } from "../lib/cart";
 import { PRODUCTS_SECTION_ID } from "../lib/constants";
 import RemoveFromCartDialog from "./RemoveFromCartDialog";
 import { useTrackEvent } from "../hooks/useTrackEvent";
@@ -131,7 +131,7 @@ export default function CartDrawer(props: CartDrawerProps) {
                 {items.map((item) => (
                   <Stack
                     component="li"
-                    key={item.productId}
+                    key={itemKey(item)}
                     direction="row"
                     spacing={1.75}
                     sx={{ py: 2 }}
@@ -196,10 +196,10 @@ export default function CartDrawer(props: CartDrawerProps) {
                           size="small"
                           shape="rounded"
                           max={MAX_QUANTITY}
-                          label={`${item.name} quantity`}
+                          label={`${itemLabel(item)} quantity`}
                           value={item.quantity}
                           onChange={(quantity) =>
-                            setQuantity(item.productId, quantity)
+                            setQuantity(itemKey(item), quantity)
                           }
                           sx={{
                             borderColor: "inputBorder",
@@ -209,7 +209,7 @@ export default function CartDrawer(props: CartDrawerProps) {
                         <Button
                           size="small"
                           color="inherit"
-                          aria-label={`Remove ${item.name}`}
+                          aria-label={`Remove ${itemLabel(item)}`}
                           onClick={() => {
                             setPendingRemoval(item);
                             setRemovalOpen(true);
@@ -282,7 +282,7 @@ export default function CartDrawer(props: CartDrawerProps) {
         item={pendingRemoval}
         onClose={() => setRemovalOpen(false)}
         onRemove={() => {
-          if (pendingRemoval) remove(pendingRemoval.productId);
+          if (pendingRemoval) remove(itemKey(pendingRemoval));
           setRemovalOpen(false);
         }}
       />

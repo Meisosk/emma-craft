@@ -8,7 +8,7 @@ let nextId = 1;
 const product = (overrides: Partial<Product> = {}): Product => ({
   id: String(nextId++),
   name: "Item",
-  price: 10,
+  sizes: [{ size: "", price: 10 }],
   tags: [],
   photos: { items: [], mainProductImgIdx: 0 },
   saleCount: 0,

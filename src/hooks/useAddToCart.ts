@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { useCart } from "./useCart";
 import { useTrackEvent } from "./useTrackEvent";
 import { ADD_TO_CART_EVENT } from "../lib/analytics";
-import { Product } from "../types";
+import { Product, ProductSize } from "../types";
 
-export function useAddToCart(product: Product) {
+export function useAddToCart(product: Product, option: ProductSize) {
   const { add } = useCart();
   const trackEvent = useTrackEvent();
   const [added, setAdded] = useState(false);
@@ -16,7 +16,7 @@ export function useAddToCart(product: Product) {
   }, [added]);
 
   function addToCart(quantity: number) {
-    add(product, quantity);
+    add(product, option, quantity);
     trackEvent(ADD_TO_CART_EVENT, "/products", {
       productId: product.id,
       name: product.name,

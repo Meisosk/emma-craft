@@ -5,13 +5,17 @@ export type PhotoList<T = string> = {
   mainProductImgIdx: number;
 };
 
+export type ProductSize = {
+  size: string;
+  price: number;
+};
+
 export type Product = {
   id: string;
   name: string;
   description?: string;
-  price: number;
   tags: string[];
-  size?: string;
+  sizes: ProductSize[];
   photos: PhotoList;
   saleCount: number;
   stock: number;
@@ -35,9 +39,8 @@ export type CartItem = {
 
 export type ProductInput = Omit<
   Product,
-  "id" | "createdAt" | "updatedAt" | "photos" | "size"
+  "id" | "createdAt" | "updatedAt" | "photos"
 > & {
-  size?: string | null;
   photos?: PhotoList<string | Blob>;
 };
 

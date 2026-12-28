@@ -8,6 +8,7 @@ import {
   OrderStatus,
   SubmittedOrderRequest,
 } from "../types";
+import { itemKey, itemLabel } from "./cart";
 import { sendContactMessage } from "./contactMessages";
 import { supabase } from "./supabase";
 
@@ -88,6 +89,7 @@ export async function submitOrderRequest(
     p_note: customer.note,
     p_items: items.map((item) => ({
       product_id: item.productId,
+      size: item.size ?? null,
       quantity: item.quantity,
     })),
   });
@@ -116,13 +118,13 @@ export function requestProblem(item: CartItem, request = EMPTY_REQUEST) {
 
 // Each one of an item has its own request, unless they're all the same.
 export function unitRequests(
-  item: Pick<CartItem, "productId" | "quantity">,
+  item: Pick<CartItem, "productId" | "size" | "quantity">,
   draft: OrderDraft
 ) {
-  const { productId, quantity } = item;
+  const key = itemKey(item);
   return Array.from(
-    { length: draft.allSame[productId] ? 1 : quantity },
-    (_, i) => draft.requests[productId]?.[i] ?? EMPTY_REQUEST
+    { length: draft.allSame[key] ? 1 : item.quantity },
+    (_, i) => draft.requests[key]?.[i] ?? EMPTY_REQUEST
   );
 }
 
@@ -141,7 +143,7 @@ export function orderNote(items: CartItem[], draft: OrderDraft) {
         photos.length > 0 &&
           `(${photoCount(photos.length)} emailed separately)`,
       ].filter(Boolean);
-      const name = unitName(item.name, i, units.length);
+      const name = unitName(itemLabel(item), i, units.length);
       return parts.length > 0 ? [`${name}: ${parts.join(" ")}`] : [];
     })
   );
@@ -160,7 +162,7 @@ export async function sendItemPhotos(
   const requests = order.items.flatMap((item) =>
     unitRequests(item, draft).map((request, i, units) => ({
       ...request,
-      name: unitName(item.name, i, units.length),
+      name: unitName(itemLabel(item), i, units.length),
     }))
   );
   const failed: string[] = [];

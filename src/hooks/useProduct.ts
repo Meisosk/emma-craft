@@ -13,8 +13,9 @@ export function useProduct(id: string | undefined) {
   // Direct visits (typed URL, shared link) have no state and fall back to a fetch.
   const location = useLocation();
   const passed = (location.state as { product?: Product } | null)?.product;
-  // A copy passed before the site was updated has no photo list.
-  const cached = passed?.photos && passed.id === id ? passed : null;
+  // A copy passed before the site was updated has no photo list or sizes.
+  const usable = passed?.photos && passed.sizes && passed.id === id;
+  const cached = usable ? passed : null;
   // The passed copy survives a page refresh, so the owner's own changes would
   // look undone. Owners get a fresh copy as well.
   const { effectiveUser } = useAuth();

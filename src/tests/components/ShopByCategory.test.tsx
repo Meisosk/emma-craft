@@ -34,7 +34,7 @@ const auth: AuthContextValue = {
 const product = (overrides: Partial<Product>): Product => ({
   id: "1",
   name: "Item",
-  price: 10,
+  sizes: [{ size: "", price: 10 }],
   tags: [],
   photos: { items: [], mainProductImgIdx: 0 },
   saleCount: 0,
