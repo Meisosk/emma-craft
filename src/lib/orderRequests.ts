@@ -163,10 +163,16 @@ export async function sendItemPhotos(
     unitRequests(item, draft).map((request, i, units) => ({
       ...request,
       name: unitName(itemLabel(item), i, units.length),
+      target: {
+        orderId: order.id,
+        productId: item.productId,
+        size: item.size,
+        unit: units.length > 1 ? i + 1 : undefined,
+      },
     }))
   );
   const failed: string[] = [];
-  for (const { name, text, photos } of requests) {
+  for (const { name, text, photos, target } of requests) {
     if (photos.length === 0) continue;
     try {
       await sendContactMessage(
@@ -176,7 +182,8 @@ export async function sendItemPhotos(
           subject: `Photos for ${name} (order request)`,
           message: text.trim() || `These photos are for ${name}.`,
         },
-        photos.map((photo) => photo.file)
+        photos.map((photo) => photo.file),
+        target
       );
     } catch (err) {
       console.error(`Failed to send photos for ${name}:`, err);

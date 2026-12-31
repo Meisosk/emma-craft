@@ -6,6 +6,12 @@ import {
 } from "./contactPhotos.ts";
 import type { Email } from "./emails.ts";
 import { type NotifyTable, notifyOwner } from "./notify.ts";
+import {
+  type CleanUpDeps,
+  type OrderPhotoDeps,
+  cleanUpOrderPhotos,
+  saveOrderPhotos,
+} from "./orderPhotos.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -57,20 +63,24 @@ async function markEmailed(table: NotifyTable, id: string) {
   });
 }
 
-async function countLastHour(senderEmail?: string) {
+async function countRows(path: string) {
+  const response = await database(path, {
+    method: "HEAD",
+    headers: { Prefer: "count=exact" },
+  });
+  const total = Number(response.headers.get("content-range")?.split("/")[1]);
+  if (Number.isNaN(total)) throw new Error("Database gave no count");
+  return total;
+}
+
+function countLastHour(senderEmail?: string) {
   const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   const query = new URLSearchParams({
     select: "id",
     created_at: `gte.${since}`,
     ...(senderEmail && { email: `eq.${senderEmail}` }),
   });
-  const response = await database(`contact_messages?${query}`, {
-    method: "HEAD",
-    headers: { Prefer: "count=exact" },
-  });
-  const total = Number(response.headers.get("content-range")?.split("/")[1]);
-  if (Number.isNaN(total)) throw new Error("Database gave no message count");
-  return total;
+  return countRows(`contact_messages?${query}`);
 }
 
 // Saved as already emailed, so the trigger's call doesn't email it again.
@@ -81,6 +91,57 @@ async function saveMessage(message: ContactMessage) {
     body: JSON.stringify({ ...message, email_sent: true }),
   });
 }
+
+async function storage(path: string, init: RequestInit) {
+  const response = await fetch(`${SUPABASE_URL}/storage/v1/object/${path}`, {
+    ...init,
+    headers: {
+      apikey: SERVICE_ROLE_KEY!,
+      Authorization: `Bearer ${SERVICE_ROLE_KEY}`,
+      ...init.headers,
+    },
+  });
+  if (!response.ok) {
+    throw new Error(`Storage ${response.status}: ${await response.text()}`);
+  }
+}
+
+const orderPhotoDeps: OrderPhotoDeps = {
+  loadOrder: (id) => loadRecord("order_requests", id),
+  countPhotos: () => countRows("order_photos?select=id&path=not.is.null"),
+  addRows: async (rows) => {
+    await database("order_photos", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify(rows),
+    });
+  },
+  uploadFile: (path, bytes) =>
+    storage(`order-photos/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "image/jpeg" },
+      body: bytes as BodyInit,
+    }),
+};
+
+const cleanUpDeps: CleanUpDeps = {
+  expiredPhotos: async () =>
+    (
+      await database("rpc/expired_order_photos", { method: "POST", body: "{}" })
+    ).json(),
+  removeFiles: (paths) =>
+    storage("order-photos", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prefixes: paths }),
+    }),
+  removeRows: async (ids) => {
+    await database(`order_photos?id=in.(${ids.join(",")})`, {
+      method: "DELETE",
+      headers: { Prefer: "return=minimal" },
+    });
+  },
+};
 
 async function sendEmail(
   email: Email,
@@ -109,10 +170,15 @@ async function sendEmail(
   }
 }
 
-// From the database trigger, for a row that was just saved.
-async function handleSavedRow(req: Request) {
+// From the database: a row that was just saved, or the daily clean-up.
+async function handleDatabaseCall(req: Request) {
   try {
-    const { table, id } = await req.json();
+    const { task, table, id } = await req.json();
+    if (task === "clean_up_order_photos") {
+      const removed = await cleanUpOrderPhotos(cleanUpDeps);
+      console.log(`notify-owner: ${removed} old order photos deleted`);
+      return Response.json({ removed });
+    }
     const result = await notifyOwner(table, String(id), {
       loadRecord,
       sendEmail,
@@ -126,8 +192,19 @@ async function handleSavedRow(req: Request) {
   }
 }
 
-// From the contact form, open to anyone. The photos aren't stored, so they
-// can't come through the trigger.
+// The photos are already emailed, so a problem here is only logged.
+async function keepOrderPhotos(form: FormData) {
+  try {
+    const result = await saveOrderPhotos(form, orderPhotoDeps);
+    if (result !== "no_order")
+      console.log(`notify-owner: order photos ${result}`);
+  } catch (err) {
+    console.error("notify-owner: order photos emailed but not saved:", err);
+  }
+}
+
+// From the contact form or an order, open to anyone. The full photos aren't
+// stored, so they can't come through the trigger.
 async function handleContactPhotos(req: Request) {
   const length = Number(req.headers.get("content-length"));
   if (!length) return reply(411, { error: "length_required" });
@@ -146,6 +223,7 @@ async function handleContactPhotos(req: Request) {
       sendEmail,
       saveMessage,
     });
+    if (status === 200) await keepOrderPhotos(form);
     return reply(status, body);
   } catch (err) {
     console.error("notify-owner: contact photos failed:", err);
@@ -174,5 +252,5 @@ Deno.serve((req) => {
     console.error("RESEND_API_KEY and OWNER_EMAIL must be set");
     return reply(500, { error: "not_configured" });
   }
-  return fromForm ? handleContactPhotos(req) : handleSavedRow(req);
+  return fromForm ? handleContactPhotos(req) : handleDatabaseCall(req);
 });
