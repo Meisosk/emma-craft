@@ -78,6 +78,18 @@ export type SubmittedOrderRequest = {
   createdAt: string;
 };
 
+export type OrderPhotoTarget = {
+  orderId: string;
+  productId: string;
+  size?: string;
+  unit?: number;
+};
+
+export type OrderPhoto = OrderPhotoTarget & {
+  id: string;
+  url?: string;
+};
+
 export type OrderStatus =
   | "to_fulfil"
   | "in_progress"

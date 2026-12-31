@@ -15,13 +15,15 @@ import {
 import SearchIcon from "@mui/icons-material/Search";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import { itemKey } from "../lib/cart";
+import { itemKey, itemLabel } from "../lib/cart";
+import { getOrderPhotos } from "../lib/orderPhotos";
 import {
   getOrderRequests,
   ORDER_STATUSES,
   updateOrderRequestStatus,
 } from "../lib/orderRequests";
-import { OrderRequest, OrderStatus } from "../types";
+import { OrderPhoto, OrderRequest, OrderStatus } from "../types";
+import OrderPhotos from "./OrderPhotos";
 import StatusChip from "./StatusChip";
 
 type Filter = "open" | OrderStatus | "all";
@@ -42,6 +44,8 @@ const formatDate = (value: string) =>
 
 export default function OrderRequests() {
   const [requests, setRequests] = useState<OrderRequest[]>([]);
+  const [photos, setPhotos] = useState<OrderPhoto[]>([]);
+  const [photosError, setPhotosError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
@@ -96,14 +100,30 @@ export default function OrderRequests() {
     []
   );
 
+  const loadPhotos = useCallback(
+    () =>
+      getOrderPhotos()
+        .then((loaded) => {
+          setPhotos(loaded);
+          setPhotosError(false);
+        })
+        .catch((err) => {
+          console.error("Failed to load order photos:", err);
+          setPhotosError(true);
+        }),
+    []
+  );
+
   useEffect(() => {
     loadRequests();
-  }, [loadRequests]);
+    loadPhotos();
+  }, [loadRequests, loadPhotos]);
 
   function refresh() {
     setRefreshing(true);
     setUpdateError(false);
     loadRequests();
+    loadPhotos();
   }
 
   return (
@@ -178,6 +198,11 @@ export default function OrderRequests() {
               sx={{ mb: 2 }}
             >
               The status couldn't be saved. Please try again.
+            </Alert>
+          )}
+          {photosError && (
+            <Alert severity="warning" sx={{ mb: 2 }}>
+              Customers' photos couldn't be loaded. They're also in the emails.
             </Alert>
           )}
           <Stack
@@ -270,29 +295,38 @@ export default function OrderRequests() {
 
                 <Stack spacing={0.5}>
                   {request.items.map((item) => (
-                    <Stack
-                      key={itemKey(item)}
-                      direction="row"
-                      spacing={2}
-                      sx={{ justifyContent: "space-between" }}
-                    >
-                      <Typography variant="body2">
-                        {item.quantity} × {item.name}
-                        {item.size && (
-                          <Typography
-                            component="span"
-                            variant="body2"
-                            color="text.secondary"
-                          >
-                            {" "}
-                            ({item.size})
-                          </Typography>
+                    <Box key={itemKey(item)}>
+                      <Stack
+                        direction="row"
+                        spacing={2}
+                        sx={{ justifyContent: "space-between" }}
+                      >
+                        <Typography variant="body2">
+                          {item.quantity} × {item.name}
+                          {item.size && (
+                            <Typography
+                              component="span"
+                              variant="body2"
+                              color="text.secondary"
+                            >
+                              {" "}
+                              ({item.size})
+                            </Typography>
+                          )}
+                        </Typography>
+                        <Typography variant="body2">
+                          ${item.lineTotal.toFixed(2)}
+                        </Typography>
+                      </Stack>
+                      <OrderPhotos
+                        name={itemLabel(item)}
+                        photos={photos.filter(
+                          (photo) =>
+                            photo.orderId === request.id &&
+                            itemKey(photo) === itemKey(item)
                         )}
-                      </Typography>
-                      <Typography variant="body2">
-                        ${item.lineTotal.toFixed(2)}
-                      </Typography>
-                    </Stack>
+                      />
+                    </Box>
                   ))}
                   <Stack
                     direction="row"

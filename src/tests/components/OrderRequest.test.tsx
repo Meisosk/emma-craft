@@ -391,6 +391,17 @@ describe("Order request", () => {
       ["Photos for Candle (8 in) (order request)", "Our dog", 1],
       ["Photos for Mug (order request)", "These photos are for Mug.", 1],
     ]);
+    const saved = invoke.mock.calls.map(([, { body }]) => [
+      body.get("order_id"),
+      body.get("product_id"),
+      body.get("size"),
+      body.get("unit"),
+      body.getAll("copies").map((copy: File) => copy.type),
+    ]);
+    expect(saved).toEqual([
+      ["req-1", "1", "8 in", null, ["image/jpeg"]],
+      ["req-1", "2", null, null, ["image/jpeg"]],
+    ]);
   });
 
   it("customizes each one of an item separately, unless they're all the same", async () => {
@@ -447,6 +458,7 @@ describe("Order request", () => {
     expect(invoke.mock.calls[0][1].body.get("subject")).toBe(
       "Photos for Candle (8 in) #2 (order request)"
     );
+    expect(invoke.mock.calls[0][1].body.get("unit")).toBe("2");
   });
 
   it("keeps the cart and shows an error when saving fails", async () => {

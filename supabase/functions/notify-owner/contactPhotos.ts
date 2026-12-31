@@ -2,7 +2,9 @@ import { type Email, contactMessageEmail } from "./emails.ts";
 
 export const MAX_PHOTOS = 4;
 export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
-export const MAX_REQUEST_BYTES = MAX_PHOTOS * MAX_PHOTO_BYTES + 64 * 1024;
+export const MAX_COPY_BYTES = 400 * 1024;
+export const MAX_REQUEST_BYTES =
+  MAX_PHOTOS * (MAX_PHOTO_BYTES + MAX_COPY_BYTES) + 64 * 1024;
 export const MAX_PER_HOUR = 20;
 export const MAX_PER_SENDER_PER_HOUR = 5;
 
@@ -126,7 +128,7 @@ export async function sendContactWithPhotos(
     return refuse(429, "too_many_messages");
   }
 
-  // Emailed first, because the photos aren't kept anywhere else. If this
+  // Emailed first, because the full photos aren't kept anywhere. If this
   // fails, the visitor is told and can send it again.
   await deps.sendEmail(
     contactMessageEmail(message, photos.length),
