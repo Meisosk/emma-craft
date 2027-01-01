@@ -18,6 +18,7 @@ import HiddenChip from "../components/HiddenChip";
 import AddToCart from "../components/AddToCart";
 import ProductCard from "../components/ProductCard";
 import ProductPhotos from "../components/ProductPhotos";
+import ProductReviews from "../components/ProductReviews";
 import { PRODUCT_GRID } from "../lib/constants";
 import { useTrackPageView } from "../hooks/useTrackPageView";
 import { pickRelatedProducts } from "../lib/relatedProducts";
@@ -201,6 +202,8 @@ export default function ProductDetails() {
               </Typography>
             </Stack>
           </Box>
+
+          <ProductReviews key={product.id} productId={product.id} />
 
           <RelatedProducts product={product} />
         </>

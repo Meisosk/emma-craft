@@ -134,12 +134,13 @@ export const unitName = (name: string, index: number, count: number) =>
 export const photoCount = (count: number) =>
   `${count} ${count === 1 ? "photo" : "photos"}`;
 
-// What was asked for on each item goes at the top of the order's note.
+// What was asked for on each item goes at the top of the order's note. The email
+// shows it under the item, so a blank line only comes before the customer's note.
 export function orderNote(items: CartItem[], draft: OrderDraft) {
   const lines = items.flatMap((item) =>
     unitRequests(item, draft).flatMap(({ text, photos }, i, units) => {
       const parts = [
-        text.trim(),
+        text.trim().replace(/\n\s*\n/g, "\n"),
         photos.length > 0 && `(${photoCount(photos.length)})`,
       ].filter(Boolean);
       const name = unitName(itemLabel(item), i, units.length);

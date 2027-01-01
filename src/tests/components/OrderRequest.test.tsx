@@ -319,7 +319,7 @@ describe("Order request", () => {
     });
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(calls()).toEqual([{ order_id: "req-1" }]);
-    expect(screen.queryByText(/Sending your photos/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/keep this page open/)).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Cart, 0 items", hidden: true })
     ).toBeInTheDocument();
@@ -399,22 +399,24 @@ describe("Order request", () => {
     expect(page).toHaveTextContent("1 photo uploaded“Our dog”");
     await fillDetails(page);
     await userEvent.click(within(page).getByRole("button", { name: "Send request" }));
-    await screen.findByRole("heading", { name: "Thanks, Ann!" });
   };
+  const thanks = () => screen.findByRole("heading", { name: "Thanks, Ann!" });
 
   it("uploads every item's photos before the order's one email", async () => {
     let finish = () => {};
     const waiting = new Promise<void>((resolve) => (finish = resolve));
     upload.mockImplementation(() => waiting.then(() => ({ error: null })));
     await orderWithPhotos();
+    await screen.findByRole("heading", { name: "Sending your order" });
 
     expect(submitCalls()[0][1].p_note).toBe(
       "Candle (8 in): Our dog (1 photo)\nMug: (1 photo)\n\nBlue please"
     );
     await waitFor(() => expect(upload).toHaveBeenCalledTimes(4));
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Sending your photos. Please keep this page open."
+      "Please keep this page open"
     );
+    expect(screen.queryByText(/on its way to Emma/)).not.toBeInTheDocument();
     expect(calls()).toEqual([
       {
         order_id: "req-1",
@@ -429,11 +431,11 @@ describe("Order request", () => {
     expect(leaving.defaultPrevented).toBe(true);
 
     finish();
-    await waitFor(() => expect(calls()).toHaveLength(2));
+    await thanks();
+    expect(screen.getByText(/on its way to Emma/)).toBeInTheDocument();
+    expect(screen.queryByText(/keep this page open/)).not.toBeInTheDocument();
+    expect(calls()).toHaveLength(2);
     expect(calls()[1]).toEqual({ order_id: "req-1" });
-    await waitFor(() =>
-      expect(screen.queryByText(/Sending your photos/)).not.toBeInTheDocument()
-    );
     expect(
       upload.mock.calls.map(([bucket, path, , file]) => [bucket, path, file.type])
     ).toEqual([
@@ -453,6 +455,7 @@ describe("Order request", () => {
       })
     );
     await orderWithPhotos();
+    await thanks();
 
     expect(
       await screen.findByText(/your photos for Mug weren't/)
@@ -463,6 +466,7 @@ describe("Order request", () => {
   it("still emails the order when no photos can be uploaded", async () => {
     invoke.mockResolvedValue({ data: null, error: new Error("down") });
     await orderWithPhotos();
+    await thanks();
 
     expect(
       await screen.findByText(/your photos for Candle \(8 in\), Mug weren't/)

@@ -1,4 +1,4 @@
-import { beforeEach, describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ContactSection from "../../components/ContactForm";
@@ -50,7 +50,26 @@ beforeEach(() => {
   invoke.mockReset().mockResolvedValue({ data: {}, error: null });
 });
 
+afterEach(() => vi.useRealTimers());
+
 describe("contact form photos", () => {
+  it("hides the sent message after 10 seconds", async () => {
+    render(<ContactSection />);
+    await fillIn();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    screen.getByRole("button", { name: "Send message" }).click();
+    await screen.findByText("Your message has been sent!");
+
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(screen.getByText("Your message has been sent!")).toBeInTheDocument();
+    await vi.advanceTimersByTimeAsync(3_000);
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Your message has been sent!")
+      ).not.toBeInTheDocument()
+    );
+  });
+
   it("sends a message without photos the same way as before", async () => {
     render(<ContactSection />);
     await fillIn();

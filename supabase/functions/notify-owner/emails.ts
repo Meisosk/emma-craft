@@ -36,14 +36,22 @@ export interface Email {
   replyTo: string;
 }
 
+export interface OrderPhotoFile {
+  item: string;
+  filename: string;
+  preview?: string;
+}
+
 export interface OrderPhotoSummary {
-  attached: number;
+  files: OrderPhotoFile[];
   smaller: number;
   missing: string[];
   failed?: boolean;
 }
 
 const SHOP_NAME = "Customized by Emma";
+const ADMIN_URL = "https://customizedbyemma.netlify.app/admin";
+const PHOTO_COUNT = /\s*\((\d+) photos?\)$/;
 
 const money = (value: number) => `$${Number(value).toFixed(2)}`;
 
@@ -62,6 +70,9 @@ const paragraphs = (value: string) =>
 export const itemLabel = (item: Pick<OrderItemRecord, "name" | "size">) =>
   item.size ? `${item.name} (${item.size})` : item.name;
 
+const unitLabels = (item: OrderItemRecord) =>
+  Array.from({ length: item.quantity }, (_, i) => `${itemLabel(item)} #${i + 1}`);
+
 function detailRows(rows: [string, string][]) {
   return rows
     .map(
@@ -79,14 +90,12 @@ const countPhotos = (count: number) =>
   `${count} ${count === 1 ? "photo" : "photos"}`;
 
 function photoLines(photos: OrderPhotoSummary, name: string) {
-  const { attached, smaller, missing, failed } = photos;
+  const { smaller, missing, failed } = photos;
   if (failed)
     return [
       `The photos couldn't be attached. Check the admin area, or ask ${name} to send them.`,
     ];
   return [
-    attached > 0 &&
-      `${countPhotos(attached)} attached. Each file is named after its item.`,
     smaller > 0 &&
       `${countPhotos(smaller)} could only be attached in a smaller size.`,
     missing.length > 0 &&
@@ -94,73 +103,192 @@ function photoLines(photos: OrderPhotoSummary, name: string) {
   ].filter((line) => typeof line === "string");
 }
 
-export function orderRequestEmail(
-  order: OrderRequestRecord,
-  photos: OrderPhotoSummary = { attached: 0, smaller: 0, missing: [] }
-): Email {
-  const name = oneLine(order.customer_name);
-  const email = order.customer_email.trim();
-  const phone = order.customer_phone?.trim() || "Not given";
-  const note = order.note?.trim();
-  const aboutPhotos = photoLines(photos, name);
+// The site puts what was asked for on each item at the top of the order's note,
+// a line for each, then a blank line and the customer's own note.
+function splitNote(order: OrderRequestRecord) {
+  const labels = order.items.flatMap((item) => [
+    itemLabel(item),
+    ...unitLabels(item),
+  ]);
+  const wishes = new Map<string, string>();
+  const whole = (order.note ?? "").replace(/\r\n?/g, "\n").trim();
+  const [top, ...rest] = whole.split("\n\n");
+  let current: string | undefined;
+  for (const line of top.split("\n")) {
+    const label = labels.find(
+      (one) => !wishes.has(one) && line.startsWith(`${one}: `)
+    );
+    if (label) {
+      current = label;
+      wishes.set(label, line.slice(label.length + 2));
+    } else if (current) {
+      wishes.set(current, `${wishes.get(current)}\n${line}`);
+    } else {
+      return { wishes, note: whole };
+    }
+  }
+  return { wishes, note: rest.join("\n\n").trim() };
+}
 
-  const itemRows = order.items
-    .map(
-      (item) =>
-        `<tr><td style="padding:6px;border-top:1px solid #eadfd6">${escapeHtml(
-          itemLabel(item)
-        )}</td><td align="right" style="padding:6px;border-top:1px solid #eadfd6">${
-          item.quantity
-        }</td><td align="right" style="padding:6px;border-top:1px solid #eadfd6">${money(
-          item.price
-        )}</td><td align="right" style="padding:6px;border-top:1px solid #eadfd6">${money(
-          item.line_total
-        )}</td></tr>`
-    )
-    .join("");
+function itemRequests(
+  item: OrderItemRecord,
+  wishes: Map<string, string>,
+  photos: OrderPhotoSummary
+) {
+  return [itemLabel(item), ...unitLabels(item)].flatMap((label, i) => {
+    const wish = wishes.get(label) ?? "";
+    const files = photos.files.filter((file) => file.item === label);
+    const chosen = Number(wish.match(PHOTO_COUNT)?.[1] ?? 0);
+    const text = wish.replace(PHOTO_COUNT, "").trim();
+    const lost = Math.max(chosen - files.length, 0);
+    if (!text && !lost && files.length === 0) return [];
+    return [
+      {
+        unit: i > 0 ? `#${i}` : "",
+        text,
+        files,
+        lost: lost > 0 ? `${countPhotos(lost)} not attached` : "",
+      },
+    ];
+  });
+}
 
-  const html = layout(
-    `New order request from ${escapeHtml(name)}`,
-    `<table style="border-collapse:collapse">${detailRows([
-      ["Name", escapeHtml(name)],
-      ["Email", `<a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>`],
-      ["Phone", escapeHtml(phone)],
-    ])}</table>${
-      note
-        ? `<h3 style="margin:20px 0 6px">Note</h3><p style="margin:0">${paragraphs(note)}</p>`
-        : ""
-    }<h3 style="margin:20px 0 6px">Items requested</h3><table style="border-collapse:collapse;width:100%"><tr><th align="left" style="padding:6px">Item</th><th align="right" style="padding:6px">Qty</th><th align="right" style="padding:6px">Price</th><th align="right" style="padding:6px">Total</th></tr>${itemRows}<tr><td colspan="3" align="right" style="padding:6px;border-top:2px solid #3e2f25"><strong>Total</strong></td><td align="right" style="padding:6px;border-top:2px solid #3e2f25"><strong>${money(
-      order.total
-    )}</strong></td></tr></table>${
-      aboutPhotos.length > 0
-        ? `<h3 style="margin:20px 0 6px">Photos</h3><p style="margin:0">${aboutPhotos.map(escapeHtml).join("<br>")}</p>`
-        : ""
-    }<p style="margin-top:20px">Reply to this email to reach ${escapeHtml(
-      name
-    )}. The request is also saved in the admin area (request ${escapeHtml(
-      order.id
-    )}).</p>`
+type ItemRequest = ReturnType<typeof itemRequests>[number];
+
+const table = (rows: string, style = "") =>
+  `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;${style}">${rows}</table>`;
+
+const section = (content: string) =>
+  `<tr><td style="padding:20px 24px;border-top:1px solid #eadfd6">${content}</td></tr>`;
+
+const priceLine = (label: string, price: string, size: number) =>
+  table(
+    `<tr><td style="font-size:${size}px;font-weight:bold">${label}</td><td align="right" valign="top" style="padding-left:16px;font-size:${size}px;font-weight:bold">${price}</td></tr>`,
+    "width:100%"
   );
 
-  const text = [
-    `New order request from ${name}`,
-    "",
-    `Name: ${name}`,
-    `Email: ${email}`,
-    `Phone: ${phone}`,
-    ...(note ? ["", "Note:", note] : []),
-    "",
-    "Items requested:",
-    ...order.items.map(
-      (item) =>
-        `- ${item.quantity} x ${itemLabel(item)} @ ${money(item.price)} = ${money(
-          item.line_total
-        )}`
+const photoRow = ({ filename, preview }: OrderPhotoFile) =>
+  `<tr>${
+    preview
+      ? `<td width="96" style="padding:8px 12px 0 0"><img src="cid:${preview}" width="96" alt="" style="display:block;width:96px;height:auto;border-radius:4px"></td>`
+      : ""
+  }<td style="padding-top:8px;font-size:14px;color:#6b5a51">${escapeHtml(filename)}</td></tr>`;
+
+function requestHtml({ unit, text, files, lost }: ItemRequest) {
+  const body = [
+    text && paragraphs(text),
+    files.length > 0 && table(files.map(photoRow).join("")),
+    lost && `<div style="font-size:14px;color:#9a3412">${lost}</div>`,
+  ]
+    .filter(Boolean)
+    .join("");
+  const number = unit
+    ? `<td width="36" valign="top" style="padding-top:12px;font-weight:bold">${unit}</td>`
+    : "";
+  return `<tr>${number}<td valign="top" style="padding-top:12px">${body}</td></tr>`;
+}
+
+const button = (href: string, label: string, filled: boolean) =>
+  `<td style="border:1px solid #7a5a4b;border-radius:4px;${
+    filled ? "background:#7a5a4b" : ""
+  }"><a href="${href}" style="display:inline-block;padding:12px 18px;font-weight:bold;text-decoration:none;color:${
+    filled ? "#ffffff" : "#7a5a4b"
+  }">${label}</a></td>`;
+
+const contact = (label: string, href: string, value: string) =>
+  `<span style="display:inline-block;margin-right:24px">${label}: <a href="${href}" style="color:#7a5a4b">${escapeHtml(value)}</a></span>`;
+
+const sentAt = (date: string) =>
+  new Date(date)
+    .toLocaleString("en-US", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "America/New_York",
+    })
+    .replace(/\s/g, " ");
+
+export function orderRequestEmail(
+  order: OrderRequestRecord,
+  photos: OrderPhotoSummary = { files: [], smaller: 0, missing: [] }
+): Email {
+  const name = oneLine(order.customer_name);
+  const firstName = name.split(" ")[0];
+  const email = order.customer_email.trim();
+  const phone = order.customer_phone?.trim();
+  const mailto = `mailto:${email.replace(/[^\w.@+-]/g, encodeURIComponent)}`;
+  const replyLink = `${mailto}?subject=${encodeURIComponent(`Your order from ${SHOP_NAME}`)}`;
+  const { wishes, note } = splitNote(order);
+  const items = order.items.map((item) => ({
+    item,
+    requests: itemRequests(item, wishes, photos),
+    each: `${item.quantity} at ${money(item.price)}${item.quantity > 1 ? " each" : ""}`,
+  }));
+  const warnings = photoLines(photos, name);
+  const pieces = order.items.reduce((sum, { quantity }) => sum + quantity, 0);
+  const summary = `${pieces} ${pieces === 1 ? "piece" : "pieces"}, ${money(order.total)}. Sent ${sentAt(order.created_at)}.`;
+  const footer = [
+    photos.files.length > 0 &&
+      "The full-size photos are attached, each named after its item.",
+    `Order ${order.id.slice(0, 8)}.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const sections = [
+    contact("Email", mailto, email) +
+      (phone
+        ? contact("Phone", `tel:${phone.replace(/[^\d+]/g, "")}`, phone)
+        : ""),
+    ...items.map(
+      ({ item, requests, each }) =>
+        `${priceLine(escapeHtml(itemLabel(item)), money(item.line_total), 17)}<div style="color:#6b5a51">${each}</div>${
+          requests.length > 0 ? table(requests.map(requestHtml).join("")) : ""
+        }`
     ),
-    `Total: ${money(order.total)}`,
-    ...(aboutPhotos.length > 0 ? ["", "Photos:", ...aboutPhotos] : []),
+    priceLine("Total", money(order.total), 19),
+    note && `<strong>Note from ${escapeHtml(firstName)}</strong><br>${paragraphs(note)}`,
+    warnings.length > 0 &&
+      `<strong>About the photos</strong><br>${warnings.map(escapeHtml).join("<br>")}`,
+    table(
+      `<tr>${button(replyLink, `Reply to ${escapeHtml(firstName)}`, true)}<td width="12"></td>${button(ADMIN_URL, "Open in admin", false)}</tr>`
+    ),
+  ];
+
+  const html = `<div style="background:#f4efeb;padding:24px 12px;font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#3e2f28">${table(
+    `<tr><td style="padding:22px 24px;background:#f7eee8;border-radius:6px 6px 0 0"><div style="font-size:14px;color:#6b5a51">${SHOP_NAME}</div><h1 style="margin:4px 0 6px;font-family:Georgia,serif;font-size:25px;line-height:1.25">New order from ${escapeHtml(
+      name
+    )}</h1>${summary}</td></tr>${sections.filter((one) => typeof one === "string" && one).map((one) => section(one as string)).join("")}`,
+    "width:100%;max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #eadfd6;border-radius:6px"
+  )}<p style="max-width:600px;margin:14px auto 0;font-size:13px;color:#6b5a51">${footer}</p></div>`;
+
+  const text = [
+    `New order from ${name}`,
+    summary,
     "",
-    `Reply to this email to reach ${name}. The request is also saved in the admin area (request ${order.id}).`,
+    `Email: ${email}`,
+    `Phone: ${phone || "Not given"}`,
+    ...items.flatMap(({ item, requests, each }) => [
+      "",
+      `${itemLabel(item)}: ${money(item.line_total)} (${each})`,
+      ...requests.flatMap(({ unit, text, files, lost }) =>
+        [
+          [unit, text].filter(Boolean).join(" "),
+          ...files.map(({ filename }) => `Photo: ${filename}`),
+          lost,
+        ].filter(Boolean)
+      ),
+    ]),
+    "",
+    `Total: ${money(order.total)}`,
+    ...(note ? ["", `Note from ${firstName}:`, note] : []),
+    ...(warnings.length > 0 ? ["", "About the photos:", ...warnings] : []),
+    "",
+    `Reply to this email to reach ${name}.`,
+    `Admin area: ${ADMIN_URL}`,
+    footer,
   ].join("\n");
 
   return {

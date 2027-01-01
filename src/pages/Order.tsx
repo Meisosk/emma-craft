@@ -11,7 +11,6 @@ import {
   Button,
   CircularProgress,
   Container,
-  Stack,
   Step,
   StepLabel,
   Stepper,
@@ -72,8 +71,24 @@ function ShopLink(props: { children: ReactNode }) {
   );
 }
 
-function OrderSent(props: { sent: SentSummary; uploading: boolean }) {
-  const { sent, uploading } = props;
+function SendingPhotos() {
+  return (
+    <StatusPanel
+      icon={<CircularProgress size={28} aria-hidden />}
+      title="Sending your order"
+      titleComponent="h1"
+      titleVariant="h3"
+      iconBackground="background.tint"
+    >
+      <Typography role="status" color="text.secondary">
+        Your order is being placed. Please keep this page open until it's done.
+      </Typography>
+    </StatusPanel>
+  );
+}
+
+function OrderSent(props: { sent: SentSummary }) {
+  const { sent } = props;
   const { name, email, missingCount } = sent;
   return (
     <StatusPanel
@@ -88,19 +103,6 @@ function OrderSent(props: { sent: SentSummary; uploading: boolean }) {
         Your order request is on its way to Emma. She'll be in touch at{" "}
         <strong>{email}</strong> to arrange payment and pickup.
       </Typography>
-      {uploading && (
-        <Stack
-          role="status"
-          direction="row"
-          spacing={1.5}
-          sx={{ alignItems: "center", justifyContent: "center" }}
-        >
-          <CircularProgress size={18} />
-          <Typography>
-            Sending your photos. Please keep this page open.
-          </Typography>
-        </Stack>
-      )}
       {missingCount > 0 && (
         <Typography color="text.secondary">
           {missingCount === 1
@@ -117,20 +119,13 @@ export default function Order() {
   const { step } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const {
-    items,
-    clear,
-    refresh,
-    draft,
-    setDraft,
-    notice,
-    setNotice,
-  } = useCart();
+  const { items, clear, refresh, draft, setDraft, notice, setNotice } =
+    useCart();
   const [personalized, setPersonalized] = useState(false);
   const [uploading, setUploading] = useState(false);
   const sent = (location.state as { sent?: SentSummary } | null)?.sent;
   const needsWork = items.some((item) =>
-    unitRequests(item, draft).some((request) => requestProblem(item, request))
+    unitRequests(item, draft).some((request) => requestProblem(item, request)),
   );
 
   useEffect(() => {
@@ -146,7 +141,7 @@ export default function Order() {
   async function sendEmail(order: SubmittedOrderRequest) {
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     const hasPhotos = items.some((item) =>
-      unitRequests(item, draft).some(({ photos }) => photos.length > 0)
+      unitRequests(item, draft).some(({ photos }) => photos.length > 0),
     );
     if (hasPhotos) {
       setUploading(true);
@@ -157,7 +152,7 @@ export default function Order() {
     setUploading(false);
     if (failed.length > 0)
       setNotice(
-        `Your order was sent, but your photos for ${failed.join(", ")} weren't. Please send them with the contact form.`
+        `Your order was sent, but your photos for ${failed.join(", ")} weren't. Please send them with the contact form.`,
       );
   }
 
@@ -171,7 +166,7 @@ export default function Order() {
     Object.values(draft.requests)
       .flat()
       .forEach((request) =>
-        request.photos.forEach((photo) => URL.revokeObjectURL(photo.url))
+        request.photos.forEach((photo) => URL.revokeObjectURL(photo.url)),
       );
     navigate("/order/sent", { replace: true, state: { sent: summary } });
     // Emptied together with the page change, so the empty cart never flashes.
@@ -183,14 +178,14 @@ export default function Order() {
 
   function handleUnavailable() {
     setNotice(
-      "The items in your cart are no longer available, so your request wasn't sent."
+      "The items in your cart are no longer available, so your request wasn't sent.",
     );
     void refresh();
   }
 
   function renderStep() {
     if (step === "sent" && sent)
-      return <OrderSent sent={sent} uploading={uploading} />;
+      return uploading ? <SendingPhotos /> : <OrderSent sent={sent} />;
     if (items.length === 0)
       return (
         <StatusPanel

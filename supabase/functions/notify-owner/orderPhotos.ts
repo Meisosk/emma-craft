@@ -1,5 +1,9 @@
 import { photoExtension } from "./contactPhotos.ts";
-import { type OrderRequestRecord, itemLabel } from "./emails.ts";
+import {
+  type OrderPhotoFile,
+  type OrderRequestRecord,
+  itemLabel,
+} from "./emails.ts";
 import type { LinkedAttachment, OrderPhotos } from "./notify.ts";
 
 export type Bucket = "order-originals" | "order-photos";
@@ -172,7 +176,7 @@ export async function loadOrderPhotos(
   const rows = await deps.loadRows(order.id);
   const photos: OrderPhotos = {
     attachments: [],
-    attached: 0,
+    files: [],
     smaller: 0,
     missing: [],
   };
@@ -207,6 +211,7 @@ export async function loadOrderPhotos(
   const labeled = rows
     .map((row) => ({ row, label: photoLabel(row, order) }))
     .sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true }));
+  const previews: { path: string; filename: string; file: OrderPhotoFile }[] = [];
   for (const { row, label } of labeled) {
     const original = await attach("order-originals", row.original_path, label);
     const attachment =
@@ -215,10 +220,42 @@ export async function loadOrderPhotos(
       photos.missing.push(label);
       continue;
     }
+    const { filename } = attachment;
+    const file: OrderPhotoFile = { item: label, filename };
     photos.attachments.push(attachment);
-    photos.attached++;
+    photos.files.push(file);
     if (!original) photos.smaller++;
+    if (row.path) previews.push({ path: row.path, filename, file });
   }
+
+  // Small copies shown under each item, in whatever room the photos leave.
+  const shown = previews.filter(({ path }) => {
+    const size = copies.get(path);
+    if (!size || size > room) return false;
+    room -= size;
+    return true;
+  });
+  const links = await Promise.all(
+    shown.map(async ({ path, filename, file }, i) => {
+      try {
+        if (photoExtension(await deps.readStart("order-photos", path)) !== "jpg")
+          return [];
+        const link = await deps.signDownload("order-photos", path);
+        file.preview = `preview-${i + 1}`;
+        return [
+          {
+            filename: filename.replace(/\.\w+$/, " (small preview).jpg"),
+            path: link,
+            content_id: file.preview,
+          },
+        ];
+      } catch (err) {
+        console.error("notify-owner: a photo has no preview:", err);
+        return [];
+      }
+    })
+  );
+  photos.attachments.push(...links.flat());
   return photos;
 }
 

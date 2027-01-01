@@ -9,6 +9,7 @@ An online shop for a small handmade gift business. Visitors browse products, add
 **For visitors**
 - Product catalog with search from the header, tag filters, sorting and a "Shop by category" row built from the most-used tags
 - Product pages with size, price and "You may also like" suggestions
+- Customer reviews on the product page, some with a photo
 - Several photos per product, with a magnifier on hover and a full-screen view with zoom and swipe
 - A cart that is saved in the browser. Each time it opens, it refreshes prices and drops products that were hidden or deleted
 - An order request page in two steps: photos or a description for each product (a product can require either one, or both), or for each one when there are several of the same product, then the visitor's details. The request is saved, the owner is emailed, and the visitor sees a confirmation
@@ -19,6 +20,7 @@ An online shop for a small handmade gift business. Visitors browse products, add
 - Give a product several sizes, each with its own price
 - Mark a product as needing photos or a description from the customer
 - Choose a product's main photo in its form, and drag its photos into order on the product page
+- Add and remove customer reviews on each product's page, with an optional name and photo
 - Manage upcoming market dates. Past dates drop off by themselves
 - Order requests with status tracking (to fulfil, in progress, ready, delivered, canceled), filters and search, with the customer's photos under each item
 - Visitor analytics: visits over time, referrers, and per-product clicks, cart additions and requested quantities. The owner's own visits are left out
@@ -62,7 +64,7 @@ Saving a contact message without photos triggers the same function.
 
 Messages with photos go from the form straight to the same function, because the photos aren't saved in the database. The browser shrinks them first. Anyone can send these, so the function checks the number, size and real file type of the photos itself, and limits how many messages it accepts per hour. It emails the photos to the owner as attachments, then saves the message without them. They aren't stored anywhere. If the email fails, nothing is saved and the visitor is asked to try again.
 
-Photos added to an order request are emailed at full quality, as the exact files the visitor chose. The Edge Function doesn't have the memory or processor time to pass them on itself, so the browser uploads them to a private storage bucket and Resend attaches them from short-lived links. Each file is named after its item. All of an order's photos share one email, which has room for 25 MB. If they're larger than that, the browser shrinks the biggest ones just enough to fit.
+Photos added to an order request are emailed at full quality, as the exact files the visitor chose. The Edge Function doesn't have the memory or processor time to pass them on itself, so the browser uploads them to a private storage bucket and Resend attaches them from short-lived links. Each file is named after its item, and the email shows a small preview of it under that item when there's room. All of an order's photos share one email, which has room for 25 MB. If they're larger than that, the browser shrinks the biggest ones just enough to fit.
 
 The function only gives upload links once per order, for up to 30 photos of items in an order placed within the last hour. The originals are deleted a few hours after the email goes out. The browser also uploads a small copy of each photo, which the admin area shows. The copies are deleted 30 days after the order is delivered or canceled. There's room for 40 originals (400 MB at most) at a time and 1,250 copies (500 MB at most), so they can't fill the shop's storage. When there's no room for an original, the email gets the small copy and says so.
 
@@ -87,7 +89,7 @@ src/
 └── tests/        Vitest browser tests
 supabase/
 ├── functions/notify-owner/     Edge Function that sends the emails
-└── sql/                        Database setup for emails, market dates and product photos
+└── sql/                        Database setup for emails, market dates, product photos and reviews
 ```
 
 ## Running locally
@@ -113,6 +115,10 @@ Other commands:
 ### Product photos setup
 
 Run `supabase/sql/product-photos.sql` in the SQL editor. Until then, products can only have one photo.
+
+### Product reviews setup
+
+Run `supabase/sql/product-reviews.sql` in the SQL editor. Until then, visitors see no reviews and the owner sees an error in that section.
 
 ### Order photos setup
 

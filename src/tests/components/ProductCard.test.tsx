@@ -8,6 +8,7 @@ import type { AuthContextValue } from "../../contexts/AuthContext";
 import ProductCard from "../../components/ProductCard";
 import { CartProvider } from "../../contexts/CartProvider";
 import type { Product } from "../../types";
+import { testPhoto } from "../testPhoto";
 
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
@@ -84,6 +85,19 @@ const savedCart = () =>
 beforeEach(() => localStorage.clear());
 
 describe("ProductCard", () => {
+  it("shows a placeholder until the photo has loaded", async () => {
+    const url = URL.createObjectURL(await testPhoto());
+    renderCard(undefined, {
+      ...product,
+      photos: { items: [url], mainProductImgIdx: 0 },
+    });
+    const placeholder = () => document.querySelector(".MuiSkeleton-root");
+
+    expect(placeholder()).toBeInTheDocument();
+    await waitFor(() => expect(placeholder()).not.toBeInTheDocument());
+    expect(screen.getByRole("img", { name: "Widget" })).toBeVisible();
+  });
+
   it("shows every size and sends the visitor to choose one", async () => {
     renderCard(undefined, {
       ...product,
