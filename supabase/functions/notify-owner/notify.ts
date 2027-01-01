@@ -18,6 +18,7 @@ export type NotifyResult = "sent" | "already_sent" | "not_found" | "unknown_tabl
 export interface LinkedAttachment {
   filename: string;
   path: string;
+  content_id?: string;
 }
 
 export interface OrderPhotos extends OrderPhotoSummary {
@@ -53,7 +54,7 @@ async function sendOrder(
     const age = Date.now() - new Date(order.created_at).getTime();
     if (age < PHOTO_RETRY_MS) throw err;
     console.error("notify-owner: emailing an order without its photos:", err);
-    const photos = { attached: 0, smaller: 0, missing: [], failed: true };
+    const photos = { files: [], smaller: 0, missing: [], failed: true };
     await deps.sendEmail(orderRequestEmail(order, photos), key);
   }
 }

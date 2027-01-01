@@ -8,6 +8,7 @@ const db = vi.hoisted(() => {
   type Values = Record<string, unknown>;
   return {
     rows: [] as Values[],
+    reviews: [] as Values[] | null,
     saved: [] as Values[],
     removed: [] as string[],
     uploads: 0,
@@ -33,6 +34,13 @@ vi.mock("@supabase/supabase-js", () => ({
       from: () => ({
         select: () => ({
           order: () => Promise.resolve({ data: db.rows, error: null }),
+          eq: () => ({
+            order: () =>
+              Promise.resolve({
+                data: db.reviews,
+                error: db.reviews ? null : { code: "PGRST205" },
+              }),
+          }),
         }),
         insert: (values: Record<string, unknown>) => save(values),
         update: (values: Record<string, unknown>) => ({
@@ -82,6 +90,7 @@ async function load(...rows: Record<string, unknown>[]) {
 beforeEach(() => {
   Object.assign(db, {
     rows: [],
+    reviews: [],
     saved: [],
     removed: [],
     uploads: 0,
@@ -268,5 +277,28 @@ describe("saving product photos", () => {
     await act(() => products.current.remove("1"));
 
     expect(db.removed.sort()).toEqual(["a.jpg", "b.jpg"]);
+  });
+
+  it("deletes the photos in the product's reviews too", async () => {
+    const products = await load(row(url("a.jpg")));
+    db.reviews = [
+      { id: "r1", quote: "Lovely", image: url("review.jpg") },
+      { id: "r2", quote: "Great", image: null },
+    ];
+
+    await act(() => products.current.remove("1"));
+
+    expect(db.removed.sort()).toEqual(["a.jpg", "review.jpg"]);
+  });
+
+  it("still deletes the product when its reviews can't be read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const products = await load(row(url("a.jpg")));
+    db.reviews = null;
+
+    await act(() => products.current.remove("1"));
+
+    expect(products.current.products).toEqual([]);
+    expect(db.removed).toEqual(["a.jpg"]);
   });
 });

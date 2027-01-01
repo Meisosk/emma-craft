@@ -6,11 +6,22 @@ import {
   deleteProduct,
 } from "../lib/products";
 import { uploadProductImage, deleteProductImage } from "../lib/productImages";
+import { getProductReviews } from "../lib/productReviews";
 import { PhotoList, Product, ProductInput } from "../types";
 import { DB_ERROR } from "../lib/dbError";
 
 const deletePhotos = (urls: string[]) =>
   Promise.all(urls.map(deleteProductImage));
+
+async function getReviewPhotos(productId: string) {
+  try {
+    const reviews = await getProductReviews(productId);
+    return reviews.flatMap(({ image }) => image ?? []);
+  } catch (err) {
+    console.error("Failed to find the photos in a product's reviews:", err);
+    return [];
+  }
+}
 
 // Uploads any new photos, then saves. If either fails, the new files are deleted.
 async function saveWithPhotos<T extends Partial<ProductInput>>(
@@ -108,9 +119,10 @@ export function useProducts() {
 
   const remove = async (id: string) => {
     const photos = products.find((p) => p.id === id)?.photos;
+    const reviewPhotos = await getReviewPhotos(id);
     await deleteProduct(id);
     setProducts((prev) => prev.filter((p) => p.id !== id));
-    await deletePhotos(photos?.items ?? []);
+    await deletePhotos([...(photos?.items ?? []), ...reviewPhotos]);
   };
 
   return { products, loading, error, refresh, add, edit, remove };

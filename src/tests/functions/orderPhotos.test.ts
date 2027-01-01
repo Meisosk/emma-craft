@@ -205,12 +205,17 @@ describe("loadOrderPhotos", () => {
       row({ unit: 1, original_path: "a", path: "ac" }),
       row({ unit: 2, original_path: "c", path: "cc" }),
     ]);
-    files({ m: 5, a: 5, b: 5, c: 5 }, { mc: 1, ac: 1, bc: 1, cc: 1 });
+    files({ m: 5, a: 5, b: 5, c: 5 });
 
     const photos = await loadOrderPhotos(order(), deps);
 
     expect(photos).toEqual({
-      attached: 4,
+      files: [
+        ['Candle (8" tall) #1', "Candle (8 tall) #1 - photo 1.jpg"],
+        ['Candle (8" tall) #2', "Candle (8 tall) #2 - photo 1.jpg"],
+        ['Candle (8" tall) #2', "Candle (8 tall) #2 - photo 2.jpg"],
+        ["Mug", "Mug - photo 1.jpg"],
+      ].map(([item, filename]) => ({ item, filename })),
       smaller: 0,
       missing: [],
       attachments: [
@@ -225,6 +230,34 @@ describe("loadOrderPhotos", () => {
     });
   });
 
+  it("adds small previews in the room that's left", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    deps.loadRows.mockResolvedValue([
+      row({ unit: 1, original_path: "a", path: "ac" }),
+      row({ unit: 2, original_path: "b", path: "bc" }),
+      row({ product_id: "2", size: null, original_path: "m", path: "mc" }),
+    ]);
+    files({ a: MAX_EMAIL_PHOTO_BYTES - 20, b: 5, m: 5 }, { ac: 4, bc: 7, mc: 4 });
+    deps.signDownload.mockImplementation(async (bucket, path) => {
+      if (path === "mc") throw new Error("Storage 500");
+      return `link:${bucket}/${path}`;
+    });
+
+    const photos = await loadOrderPhotos(order(), deps);
+
+    expect(photos.files.map(({ preview }) => preview)).toEqual([
+      "preview-1",
+      undefined,
+      undefined,
+    ]);
+    expect(photos.attachments).toHaveLength(4);
+    expect(photos.attachments[3]).toEqual({
+      filename: "Candle (8 tall) #1 - photo 1 (small preview).jpg",
+      path: "link:order-photos/ac",
+      content_id: "preview-1",
+    });
+  });
+
   it("falls back to the small copy, and says which photos are missing", async () => {
     deps.loadRows.mockResolvedValue([
       row({ original_path: "a", path: "ac" }),
@@ -234,10 +267,12 @@ describe("loadOrderPhotos", () => {
 
     const photos = await loadOrderPhotos(order(), deps);
 
-    expect(photos.attachments.map(({ path }) => path)).toEqual([
-      "link:order-photos/ac",
-    ]);
-    expect(photos).toMatchObject({ attached: 1, smaller: 1, missing: ["Mug"] });
+    expect(photos.attachments[0].path).toBe("link:order-photos/ac");
+    expect(photos).toMatchObject({
+      files: [{ item: 'Candle (8" tall)' }],
+      smaller: 1,
+      missing: ["Mug"],
+    });
   });
 
   it("keeps the email under its size limit", async () => {
@@ -245,12 +280,13 @@ describe("loadOrderPhotos", () => {
       row({ unit: 1, original_path: "a", path: "ac" }),
       row({ unit: 2, original_path: "b", path: "bc" }),
     ]);
-    files({ a: MAX_EMAIL_PHOTO_BYTES - 10, b: 11 }, { ac: 5, bc: 5 });
+    files({ a: MAX_EMAIL_PHOTO_BYTES - 10, b: 11 }, { ac: 6, bc: 5 });
 
     const photos = await loadOrderPhotos(order(), deps);
 
     expect(photos.attachments.map(({ path }) => path)).toEqual([
       "link:order-originals/a",
+      "link:order-photos/bc",
       "link:order-photos/bc",
     ]);
   });

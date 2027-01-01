@@ -56,14 +56,87 @@ describe("order request email", () => {
     expect(email.subject).toBe("New order request from Ann <b>Lee</b> ($42.00)");
     expect(email.replyTo).toBe("ann@example.com");
     expect(email.text).toContain("Phone: Not given");
-    expect(email.text).toContain("- 2 x Candle (8 in) @ $12.00 = $24.00");
-    expect(email.text).toContain("- 1 x Mug @ $18.00 = $18.00");
+    expect(email.text).toContain(
+      "3 pieces, $42.00. Sent Tuesday, November 17 at 7:00 AM."
+    );
+    expect(email.text).toContain("Candle (8 in): $24.00 (2 at $12.00 each)");
+    expect(email.text).toContain("Mug: $18.00 (1 at $18.00)");
     expect(email.text).toContain("Total: $42.00");
     expect(email.text).toContain("Blue please\nBy Friday");
     expect(email.html).toContain("Candle (8 in)");
     expect(email.html).toContain("$42.00");
     expect(email.html).toContain("Blue please<br>By Friday");
-    expect(email.html).toContain("request req-1");
+    expect(email.html).toContain("Order req-1.");
+  });
+
+  it("puts what was asked for and its photos under each item", () => {
+    const note =
+      "Candle (8 in) #1: For Ann\nwith love (1 photo)\nCandle (8 in) #2: For Ben\nMug: (2 photos)\n\nMug: is a gift\n\nThanks";
+    const { text, html } = orderRequestEmail(
+      { ...order, note },
+      {
+        files: [
+          {
+            item: "Candle (8 in) #1",
+            filename: "Candle (8 in) #1 - photo 1.jpg",
+            preview: "preview-1",
+          },
+          { item: "Mug", filename: "Mug - photo 1.png" },
+        ],
+        smaller: 0,
+        missing: [],
+      }
+    );
+
+    expect(text).toContain(
+      [
+        "Candle (8 in): $24.00 (2 at $12.00 each)",
+        "#1 For Ann\nwith love",
+        "Photo: Candle (8 in) #1 - photo 1.jpg",
+        "#2 For Ben",
+        "",
+        "Mug: $18.00 (1 at $18.00)",
+        "Photo: Mug - photo 1.png",
+        "1 photo not attached",
+        "",
+        "Total: $42.00",
+        "",
+        "Note from Ann:",
+        "Mug: is a gift\n\nThanks",
+      ].join("\n")
+    );
+    const page = new DOMParser().parseFromString(html, "text/html");
+    expect(
+      [...page.querySelectorAll("img")].map((img) => [
+        img.getAttribute("src"),
+        img.closest("tr")!.textContent,
+      ])
+    ).toEqual([["cid:preview-1", "Candle (8 in) #1 - photo 1.jpg"]]);
+  });
+
+  it("ends with buttons to reply and to open the admin area", () => {
+    const { html } = orderRequestEmail({
+      ...order,
+      customer_email: "a&b?cc=x@example.com",
+    });
+    const page = new DOMParser().parseFromString(html, "text/html");
+    const links = [...page.querySelectorAll("a")].slice(-2);
+
+    expect(links.map((link) => link.textContent)).toEqual([
+      "Reply to Ann",
+      "Open in admin",
+    ]);
+    expect(links[0].getAttribute("href")).toBe(
+      "mailto:a%26b%3Fcc%3Dx@example.com?subject=Your%20order%20from%20Customized%20by%20Emma"
+    );
+    expect(html.indexOf("Reply to Ann")).toBeGreaterThan(html.indexOf("Blue please"));
+  });
+
+  it("shows the whole note when it isn't about the items", () => {
+    const note = "Hi!\nMug: make it blue";
+    expect(orderRequestEmail({ ...order, note }).text).toContain(
+      `Note from Ann:\n${note}`
+    );
   });
 
   it("escapes what the customer typed", () => {
@@ -74,17 +147,18 @@ describe("order request email", () => {
   });
 
   it("says what happened to the photos, if there were any", () => {
-    expect(orderRequestEmail(order).text).not.toContain("Photos");
+    expect(orderRequestEmail(order).text).not.toContain("photos");
 
-    const some = { attached: 1, smaller: 1, missing: ["Mug", "Mug"] };
+    const files = [{ item: "Mug", filename: "Mug - photo 1.jpg" }];
+    const some = { files, smaller: 1, missing: ["Mug", "Mug"] };
     const { text, html } = orderRequestEmail(order, some);
-    expect(text).toContain("1 photo attached.");
+    expect(text).toContain("The full-size photos are attached");
     expect(text).toContain("1 photo could only be attached in a smaller size.");
     expect(text).toContain("2 photos didn't arrive (Mug).");
-    expect(html).toContain("1 photo attached.");
+    expect(html).toContain("Mug - photo 1.jpg");
     expect(html).not.toContain("<b>Lee</b>");
 
-    const failed = { attached: 0, smaller: 0, missing: [], failed: true };
+    const failed = { files: [], smaller: 0, missing: [], failed: true };
     expect(orderRequestEmail(order, failed).text).toContain(
       "The photos couldn't be attached."
     );
@@ -129,10 +203,10 @@ describe("notifyOwner", () => {
   const sendEmail = vi.fn();
   const markEmailed = vi.fn();
   const deps = { loadRecord, loadPhotos, sendEmail, markEmailed };
-  const noPhotos = { attachments: [], attached: 0, smaller: 0, missing: [] };
+  const noPhotos = { attachments: [], files: [], smaller: 0, missing: [] };
   const onePhoto = {
     ...noPhotos,
-    attached: 1,
+    files: [{ item: "Mug", filename: "Mug - photo 1.jpg" }],
     attachments: [{ filename: "Mug - photo 1.jpg", path: "https://link" }],
   };
   const orderFrom = (msAgo: number) => ({
@@ -171,7 +245,7 @@ describe("notifyOwner", () => {
     expect(sendEmail).toHaveBeenCalledTimes(1);
     const [email, , attachments] = sendEmail.mock.calls[0];
     expect(email.text).toContain("Total: $42.00");
-    expect(email.text).toContain("1 photo attached.");
+    expect(email.text).toContain("Photo: Mug - photo 1.jpg");
     expect(attachments).toEqual(onePhoto.attachments);
   });
 

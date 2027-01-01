@@ -16,7 +16,7 @@ import type { Product } from "../../types";
 
 // Mocks by relative path don't apply in browser mode here (the space in the
 // project folder's path breaks the match), so fake the Supabase package instead.
-const { insert, rows, single } = vi.hoisted(() => {
+const { insert, reviews, rows, single } = vi.hoisted(() => {
   const row = (id: string, name: string, tags: string[]) => ({
     id,
     name,
@@ -33,6 +33,7 @@ const { insert, rows, single } = vi.hoisted(() => {
   });
   return {
     insert: vi.fn(() => Promise.resolve({ error: null })),
+    reviews: vi.fn(() => Promise.resolve({ data: [] as unknown[], error: null })),
     single: vi.fn<() => Promise<{ data: unknown; error: unknown }>>(() =>
       Promise.resolve({ data: null, error: { code: "22P02" } })
     ),
@@ -57,6 +58,7 @@ vi.mock("@supabase/supabase-js", () => ({
         order: () => Promise.resolve({ data: rows, error: null }),
         eq: () => ({
           single,
+          order: reviews,
         }),
       }),
     }),
@@ -174,6 +176,20 @@ describe("ProductDetails", () => {
     expect(
       screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)
     ).toEqual(["Vase", "Mug", "Scarf"]);
+  });
+
+  it("shows reviews above the suggested products", async () => {
+    reviews.mockResolvedValueOnce({
+      data: [{ id: "r1", name: null, quote: "Great gift", image: null }],
+      error: null,
+    });
+    renderPage();
+
+    expect(await screen.findByText("Great gift")).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "You may also like" });
+    expect(
+      screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)
+    ).toEqual(["Reviews", "You may also like"]);
   });
 
   it("shows the tags above the product name", async () => {
