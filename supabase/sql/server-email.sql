@@ -71,10 +71,8 @@ create trigger contact_messages_notify_owner
   after insert on public.contact_messages
   for each row execute function public.notify_owner();
 
+-- Orders are emailed once their photos are uploaded instead. See order-photos.sql.
 drop trigger if exists order_requests_notify_owner on public.order_requests;
-create trigger order_requests_notify_owner
-  after insert on public.order_requests
-  for each row execute function public.notify_owner();
 
 do $$
 declare

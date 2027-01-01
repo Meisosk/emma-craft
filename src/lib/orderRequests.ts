@@ -9,7 +9,7 @@ import {
   SubmittedOrderRequest,
 } from "../types";
 import { itemKey, itemLabel } from "./cart";
-import { sendContactMessage } from "./contactMessages";
+import { uploadOrderPhotos } from "./orderPhotos";
 import { supabase } from "./supabase";
 
 export const NO_AVAILABLE_ITEMS = "no_available_items";
@@ -140,8 +140,7 @@ export function orderNote(items: CartItem[], draft: OrderDraft) {
     unitRequests(item, draft).flatMap(({ text, photos }, i, units) => {
       const parts = [
         text.trim(),
-        photos.length > 0 &&
-          `(${photoCount(photos.length)} emailed separately)`,
+        photos.length > 0 && `(${photoCount(photos.length)})`,
       ].filter(Boolean);
       const name = unitName(itemLabel(item), i, units.length);
       return parts.length > 0 ? [`${name}: ${parts.join(" ")}`] : [];
@@ -152,46 +151,42 @@ export function orderNote(items: CartItem[], draft: OrderDraft) {
     .join("\n\n");
 }
 
-// Each item's photos go in their own message, so it's clear which is which.
+// The order is emailed once its photos are uploaded, so they're all in one email.
 // Returns the names of the items whose photos couldn't be sent.
-export async function sendItemPhotos(
+export async function sendOrderEmail(
   order: SubmittedOrderRequest,
   draft: OrderDraft
 ) {
-  const { customer } = draft;
-  const requests = order.items.flatMap((item) =>
-    unitRequests(item, draft).map((request, i, units) => ({
-      ...request,
-      name: unitName(itemLabel(item), i, units.length),
-      target: {
-        orderId: order.id,
-        productId: item.productId,
-        size: item.size,
-        unit: units.length > 1 ? i + 1 : undefined,
-      },
-    }))
-  );
-  const failed: string[] = [];
-  for (const { name, text, photos, target } of requests) {
-    if (photos.length === 0) continue;
-    try {
-      await sendContactMessage(
-        {
-          name: customer.name,
-          email: customer.email,
-          subject: `Photos for ${name} (order request)`,
-          message: text.trim() || `These photos are for ${name}.`,
+  const photos = order.items.flatMap((item) =>
+    unitRequests(item, draft).flatMap((request, i, units) =>
+      request.photos.map(({ file }) => ({
+        file,
+        name: unitName(itemLabel(item), i, units.length),
+        target: {
+          orderId: order.id,
+          productId: item.productId,
+          size: item.size,
+          unit: units.length > 1 ? i + 1 : undefined,
         },
-        photos.map((photo) => photo.file),
-        target
-      );
-    } catch (err) {
-      console.error(`Failed to send photos for ${name}:`, err);
-      failed.push(name);
-    }
-  }
-  return failed;
+      }))
+    )
+  );
+  const failed =
+    photos.length > 0 ? await uploadOrderPhotos(order.id, photos) : [];
+  const { error } = await supabase.functions.invoke("notify-owner", {
+    body: { order_id: order.id },
+  });
+  // The database tries again, so the order still reaches the owner.
+  if (error) console.error("Failed to email the order:", error);
+  return [...new Set(failed.map(({ name }) => name))];
 }
+
+// An order whose email hasn't gone out after this long has a problem.
+const EMAIL_WAIT_MS = 20 * 60 * 1000;
+
+export const emailFailed = (request: OrderRequest) =>
+  !request.emailSent &&
+  Date.now() - new Date(request.createdAt).getTime() > EMAIL_WAIT_MS;
 
 export async function getOrderRequests(): Promise<OrderRequest[]> {
   const { data, error } = await supabase

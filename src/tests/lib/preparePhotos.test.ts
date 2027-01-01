@@ -23,6 +23,23 @@ describe("preparePhotos", () => {
     expect(await sizeOf(photo)).toEqual([40, 30]);
   });
 
+  it("leaves photos untouched when asked to, but still checks them", async () => {
+    const photo = await testPhoto("big.png", 3000, 1500);
+    const broken = new File(["not a photo"], "broken.jpg", {
+      type: "image/jpeg",
+    });
+
+    const { photos, problems } = await preparePhotos([photo, broken], {
+      keepOriginal: true,
+    });
+
+    expect(photos).toHaveLength(1);
+    expect(photos[0].file).toBe(photo);
+    expect(problems).toEqual([
+      "broken.jpg couldn't be read. Please try another photo.",
+    ]);
+  });
+
   it("keeps the good photos and explains the others", async () => {
     const { photos, problems } = await preparePhotos(
       [

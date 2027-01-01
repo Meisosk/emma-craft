@@ -5,7 +5,10 @@ import {
   contactMessageEmail,
   orderRequestEmail,
 } from "../../../supabase/functions/notify-owner/emails.ts";
-import { notifyOwner } from "../../../supabase/functions/notify-owner/notify.ts";
+import {
+  PHOTO_RETRY_MS,
+  notifyOwner,
+} from "../../../supabase/functions/notify-owner/notify.ts";
 
 const order: OrderRequestRecord = {
   id: "req-1",
@@ -70,6 +73,23 @@ describe("order request email", () => {
     expect(email.html).not.toContain("<b>Lee</b>");
   });
 
+  it("says what happened to the photos, if there were any", () => {
+    expect(orderRequestEmail(order).text).not.toContain("Photos");
+
+    const some = { attached: 1, smaller: 1, missing: ["Mug", "Mug"] };
+    const { text, html } = orderRequestEmail(order, some);
+    expect(text).toContain("1 photo attached.");
+    expect(text).toContain("1 photo could only be attached in a smaller size.");
+    expect(text).toContain("2 photos didn't arrive (Mug).");
+    expect(html).toContain("1 photo attached.");
+    expect(html).not.toContain("<b>Lee</b>");
+
+    const failed = { attached: 0, smaller: 0, missing: [], failed: true };
+    expect(orderRequestEmail(order, failed).text).toContain(
+      "The photos couldn't be attached."
+    );
+  });
+
   it("leaves out the note when there isn't one", () => {
     const email = orderRequestEmail({ ...order, note: "  " });
 
@@ -105,12 +125,24 @@ describe("contact message email", () => {
 
 describe("notifyOwner", () => {
   const loadRecord = vi.fn();
+  const loadPhotos = vi.fn();
   const sendEmail = vi.fn();
   const markEmailed = vi.fn();
-  const deps = { loadRecord, sendEmail, markEmailed };
+  const deps = { loadRecord, loadPhotos, sendEmail, markEmailed };
+  const noPhotos = { attachments: [], attached: 0, smaller: 0, missing: [] };
+  const onePhoto = {
+    ...noPhotos,
+    attached: 1,
+    attachments: [{ filename: "Mug - photo 1.jpg", path: "https://link" }],
+  };
+  const orderFrom = (msAgo: number) => ({
+    ...order,
+    created_at: new Date(Date.now() - msAgo).toISOString(),
+  });
 
   beforeEach(() => {
     loadRecord.mockReset();
+    loadPhotos.mockReset().mockResolvedValue(noPhotos);
     sendEmail.mockReset().mockResolvedValue(undefined);
     markEmailed.mockReset().mockResolvedValue(undefined);
   });
@@ -123,9 +155,48 @@ describe("notifyOwner", () => {
     expect(loadRecord).toHaveBeenCalledWith("order_requests", "req-1");
     expect(sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({ subject: expect.stringContaining("order request") }),
-      "order_requests/req-1"
+      "order_requests/req-1",
+      []
     );
     expect(markEmailed).toHaveBeenCalledWith("order_requests", "req-1");
+  });
+
+  it("puts an order's photos in the same email", async () => {
+    loadRecord.mockResolvedValue(order);
+    loadPhotos.mockResolvedValue(onePhoto);
+
+    await notifyOwner("order_requests", "req-1", deps);
+
+    expect(loadPhotos).toHaveBeenCalledWith(order);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    const [email, , attachments] = sendEmail.mock.calls[0];
+    expect(email.text).toContain("Total: $42.00");
+    expect(email.text).toContain("1 photo attached.");
+    expect(attachments).toEqual(onePhoto.attachments);
+  });
+
+  it("waits and tries again when the photos can't be attached", async () => {
+    loadRecord.mockResolvedValue(orderFrom(PHOTO_RETRY_MS - 60_000));
+    loadPhotos.mockRejectedValue(new Error("Storage 500"));
+
+    await expect(notifyOwner("order_requests", "req-1", deps)).rejects.toThrow(
+      "Storage 500"
+    );
+    expect(sendEmail).not.toHaveBeenCalled();
+    expect(markEmailed).not.toHaveBeenCalled();
+  });
+
+  it("emails the order without its photos rather than never", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    loadRecord.mockResolvedValue(orderFrom(PHOTO_RETRY_MS + 60_000));
+    loadPhotos.mockResolvedValue(onePhoto);
+    sendEmail.mockRejectedValueOnce(new Error("Resend 422"));
+
+    expect(await notifyOwner("order_requests", "req-1", deps)).toBe("sent");
+    const [email, , attachments] = sendEmail.mock.calls[1];
+    expect(email.text).toContain("The photos couldn't be attached.");
+    expect(attachments).toBeUndefined();
+    expect(markEmailed).toHaveBeenCalledTimes(1);
   });
 
   it("uses the contact layout for contact messages", async () => {
@@ -148,7 +219,7 @@ describe("notifyOwner", () => {
   });
 
   it("leaves the row unmarked when sending fails", async () => {
-    loadRecord.mockResolvedValue(order);
+    loadRecord.mockResolvedValue(orderFrom(0));
     sendEmail.mockRejectedValue(new Error("Resend 500"));
 
     await expect(notifyOwner("order_requests", "req-1", deps)).rejects.toThrow(

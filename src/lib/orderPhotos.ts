@@ -1,10 +1,14 @@
+import type { Options } from "browser-image-compression";
 import type { OrderPhoto, OrderPhotoTarget } from "../types";
 import { supabase } from "./supabase";
 
 const BUCKET = "order-photos";
+const ORIGINALS_BUCKET = "order-originals";
 const MAX_COPY_BYTES = 400 * 1024;
-const COPY_SIDES = [1200, 900, 600];
 const LINK_SECONDS = 60 * 60;
+// These match the limits in the notify-owner function.
+export const MAX_ORDER_PHOTOS = 30;
+export const MAX_EMAIL_PHOTO_BYTES = 25 * 1024 * 1024;
 
 interface OrderPhotoRow {
   id: string;
@@ -15,49 +19,111 @@ interface OrderPhotoRow {
   path: string | null;
 }
 
-async function drawCopy(photo: ImageBitmap, side: number) {
-  const scale = Math.min(1, side / Math.max(photo.width, photo.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(photo.width * scale));
-  canvas.height = Math.max(1, Math.round(photo.height * scale));
-  const context = canvas.getContext("2d")!;
-  context.fillStyle = "#fff";
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(photo, 0, 0, canvas.width, canvas.height);
-  return new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/jpeg", 0.8)
-  );
+interface UploadTarget {
+  path: string;
+  token: string;
 }
 
-export async function smallCopy(file: Blob) {
-  const photo = await createImageBitmap(file);
-  try {
-    for (const side of COPY_SIDES) {
-      const copy = await drawCopy(photo, side);
-      if (copy && copy.size <= MAX_COPY_BYTES) return copy;
-    }
-  } finally {
-    photo.close();
+interface PhotoUpload {
+  original: UploadTarget | null;
+  copy: UploadTarget | null;
+}
+
+export interface OutgoingPhoto {
+  file: Blob;
+  name: string;
+  target: OrderPhotoTarget;
+}
+
+// Saved as JPG, since making a large PNG smaller freezes the page for a while.
+// The library's worker is off because it loads code from another website.
+async function shrink(file: Blob, maxBytes: number, options: Options) {
+  const { default: compress } = await import("browser-image-compression");
+  return compress(file as File, {
+    ...options,
+    maxSizeMB: maxBytes / 1024 / 1024,
+    fileType: "image/jpeg",
+    useWebWorker: false,
+  });
+}
+
+export const smallCopy = (file: Blob) =>
+  shrink(file, MAX_COPY_BYTES, { maxWidthOrHeight: 1200, initialQuality: 0.8 });
+
+// Photos are sent as they are, unless they're too much for one email together.
+export async function fitInEmail(files: Blob[], limit = MAX_EMAIL_PHOTO_BYTES) {
+  const total = files.reduce((sum, file) => sum + file.size, 0);
+  if (total <= limit) return files;
+  const share = limit / files.length;
+  const fitted: Blob[] = [];
+  for (const file of files) {
+    fitted.push(
+      file.size > share
+        ? await shrink(file, share, { initialQuality: 0.92 })
+        : file
+    );
   }
-  throw new Error("The photo couldn't be made small enough");
+  return fitted;
 }
 
-// The photos are still emailed if the copies can't be made. The order is always
-// named, so the admin area can say which photos are only in the email.
-export async function addOrderCopies(
-  form: FormData,
-  photos: Blob[],
-  target: OrderPhotoTarget
-) {
-  form.append("order_id", target.orderId);
-  form.append("product_id", target.productId);
-  if (target.size) form.append("size", target.size);
-  if (target.unit) form.append("unit", String(target.unit));
+async function upload(bucket: string, to: UploadTarget | null, file?: Blob) {
+  if (!to || !file) return false;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const { error } = await supabase.storage
+      .from(bucket)
+      .uploadToSignedUrl(to.path, to.token, file);
+    if (!error || /already exists/i.test(error.message)) return true;
+    console.error(`Failed to upload a photo (attempt ${attempt}):`, error);
+  }
+  return false;
+}
+
+// Uploads the full photos for the order's email and small copies for the admin
+// area. Returns the photos that didn't make it.
+export async function uploadOrderPhotos(
+  orderId: string,
+  photos: OutgoingPhoto[]
+): Promise<OutgoingPhoto[]> {
+  const sending = photos.slice(0, MAX_ORDER_PHOTOS);
   try {
-    const copies = await Promise.all(photos.map(smallCopy));
-    for (const copy of copies) form.append("copies", copy);
+    const originals = await fitInEmail(sending.map(({ file }) => file));
+    // One at a time, since a full-size photo takes a lot of memory to draw.
+    const copies: (Blob | undefined)[] = [];
+    for (const { file } of sending) {
+      copies.push(
+        await smallCopy(file).catch((err) => {
+          console.error("Failed to copy a photo for the admin area:", err);
+          return undefined;
+        })
+      );
+    }
+    const { data, error } = await supabase.functions.invoke<{
+      uploads: PhotoUpload[];
+    }>("notify-owner", {
+      body: {
+        order_id: orderId,
+        photos: sending.map(({ target }, i) => ({
+          product_id: target.productId,
+          size: target.size ?? null,
+          unit: target.unit ?? null,
+          type: originals[i].type,
+        })),
+      },
+    });
+    if (error) throw error;
+    const uploaded = await Promise.all(
+      data!.uploads.map(async ({ original, copy }, i) => {
+        const done = await Promise.all([
+          upload(ORIGINALS_BUCKET, original, originals[i]),
+          upload(BUCKET, copy, copies[i]),
+        ]);
+        return done.includes(true);
+      })
+    );
+    return photos.filter((_, i) => !uploaded[i]);
   } catch (err) {
-    console.error("Failed to copy photos for the admin area:", err);
+    console.error("Failed to upload the order's photos:", err);
+    return photos;
   }
 }
 

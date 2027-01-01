@@ -39,32 +39,36 @@ An online shop for a small handmade gift business. Visitors browse products, add
 
 ```
 Browser ──rpc──▶ submit_order_request (Postgres)
-                   │  looks up current names, prices and visibility
-                   │  saves the order_requests row
-                   ▼
-                 insert trigger ──pg_net──▶ notify-owner Edge Function
-                                              │  checks a shared secret
-                                              │  loads the row, builds the email
-                                              ▼
-                                            Resend ──▶ owner's inbox
-                                              │
-                                              └─ marks the row email_sent
+   │               looks up current names, prices and visibility
+   │               saves the order_requests row
+   │
+   ├─ uploads the photos to private storage, with links from notify-owner
+   ▼
+notify-owner Edge Function ◀──pg_net── a job every 5 minutes, for orders
+   │  loads the row and its photos       that weren't emailed
+   │  builds the email
+   ▼
+ Resend ──▶ owner's inbox, one email per order
+   │
+   └─ marks the row email_sent
 ```
 
 - **The server sets the prices.** The browser only sends product IDs and quantities. The database function works out names and prices from the current products and skips hidden or deleted ones.
-- **The order is saved before any email goes out.** If the email fails, the order is still saved and is flagged in the admin dashboard. Resend gets an idempotency key, so a retry never sends the email twice.
-- **The browser holds no email keys.** Saving a row triggers the Edge Function. Its Resend key lives in Supabase's secret storage, and the trigger sends a shared secret so nobody else can call the function.
+- **The order is saved before any email goes out.** If the email fails or the visitor closes the page, a database job sends it 15 to 20 minutes after the order. An order that still isn't emailed is flagged in the admin dashboard. Resend gets an idempotency key, so a retry never sends the email twice.
+- **The browser holds no email keys.** The Edge Function's Resend key lives in Supabase's secret storage. The browser can only ask it to email a saved order that hasn't been emailed yet. Calls from the database carry a shared secret.
 - **Access rules are enforced in the database.** Row-level security lets visitors insert order requests and contact messages but never read them. Only signed-in users can read them or edit the catalog.
 
-Contact messages without photos go through the same trigger and function.
+Saving a contact message without photos triggers the same function.
 
-Messages with photos go from the form straight to the same function, because the photos aren't saved in the database. The browser shrinks them first. Anyone can send these, so the function checks the number, size and real file type of the photos itself, and limits how many messages it accepts per hour. It emails the photos to the owner as attachments, then saves the message without them. Photos from the contact form aren't stored anywhere. If the email fails, nothing is saved and the visitor is asked to try again. Photos added to an order request are sent this way too, right after the order is saved, with one message for each product, or for each one when several of the same product are customized differently. What the visitor wrote is saved in the order's note.
+Messages with photos go from the form straight to the same function, because the photos aren't saved in the database. The browser shrinks them first. Anyone can send these, so the function checks the number, size and real file type of the photos itself, and limits how many messages it accepts per hour. It emails the photos to the owner as attachments, then saves the message without them. They aren't stored anywhere. If the email fails, nothing is saved and the visitor is asked to try again.
 
-For an order's photos, the browser also sends a small copy of each one. Once the email is out, the function saves the copies to a private storage bucket, so the admin area can show them. It only accepts them for an item in an order placed within the last hour, and stops saving at 1,250 photos (500 MB at most), so they can't fill the shop's storage. A photo that was emailed but couldn't be saved is still listed, so the admin area can point the owner to the email. A daily database job has the function delete them 30 days after the order is delivered or canceled.
+Photos added to an order request are emailed at full quality, as the exact files the visitor chose. The Edge Function doesn't have the memory or processor time to pass them on itself, so the browser uploads them to a private storage bucket and Resend attaches them from short-lived links. Each file is named after its item. All of an order's photos share one email, which has room for 25 MB. If they're larger than that, the browser shrinks the biggest ones just enough to fit.
+
+The function only gives upload links once per order, for up to 30 photos of items in an order placed within the last hour. The originals are deleted a few hours after the email goes out. The browser also uploads a small copy of each photo, which the admin area shows. The copies are deleted 30 days after the order is delivered or canceled. There's room for 40 originals (400 MB at most) at a time and 1,250 copies (500 MB at most), so they can't fill the shop's storage. When there's no room for an original, the email gets the small copy and says so.
 
 ## Testing and CI
 
-- About 215 tests in 28 files. They cover the catalog, search and filters, product photos, the contact form, the cart, order requests, the admin dashboard, analytics, market dates and the email templates.
+- About 270 tests in 31 files. They cover the catalog, search and filters, product photos, the contact form, the cart, order requests, the admin dashboard, analytics, market dates and the email templates.
 - The tests run in a real Chromium browser through Vitest browser mode, not jsdom.
 - GitHub Actions runs the tests on every pull request to `main`.
 - A second workflow deploys the Edge Functions to Supabase when `supabase/functions/` changes on `main`.
@@ -112,7 +116,7 @@ Run `supabase/sql/product-photos.sql` in the SQL editor. Until then, products ca
 
 ### Order photos setup
 
-After the email setup below, run `supabase/sql/order-photos.sql` in the SQL editor. Until then, order photos are only emailed.
+After the email setup below, run `supabase/sql/order-photos.sql` in the SQL editor. Order emails need it too. Run it before deploying a version of the site that uses it.
 
 ### Email setup
 

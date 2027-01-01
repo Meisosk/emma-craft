@@ -9,7 +9,9 @@ import {
 import {
   Alert,
   Button,
+  CircularProgress,
   Container,
+  Stack,
   Step,
   StepLabel,
   Stepper,
@@ -26,7 +28,7 @@ import { PRODUCTS_SECTION_ID } from "../lib/constants";
 import {
   EMPTY_DRAFT,
   requestProblem,
-  sendItemPhotos,
+  sendOrderEmail,
   unitRequests,
 } from "../lib/orderRequests";
 import { SubmittedOrderRequest } from "../types";
@@ -70,8 +72,9 @@ function ShopLink(props: { children: ReactNode }) {
   );
 }
 
-function OrderSent(props: { sent: SentSummary }) {
-  const { name, email, missingCount } = props.sent;
+function OrderSent(props: { sent: SentSummary; uploading: boolean }) {
+  const { sent, uploading } = props;
+  const { name, email, missingCount } = sent;
   return (
     <StatusPanel
       icon={<CheckIcon sx={{ fontSize: 32 }} />}
@@ -85,6 +88,19 @@ function OrderSent(props: { sent: SentSummary }) {
         Your order request is on its way to Emma. She'll be in touch at{" "}
         <strong>{email}</strong> to arrange payment and pickup.
       </Typography>
+      {uploading && (
+        <Stack
+          role="status"
+          direction="row"
+          spacing={1.5}
+          sx={{ alignItems: "center", justifyContent: "center" }}
+        >
+          <CircularProgress size={18} />
+          <Typography>
+            Sending your photos. Please keep this page open.
+          </Typography>
+        </Stack>
+      )}
       {missingCount > 0 && (
         <Typography color="text.secondary">
           {missingCount === 1
@@ -111,6 +127,7 @@ export default function Order() {
     setNotice,
   } = useCart();
   const [personalized, setPersonalized] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const sent = (location.state as { sent?: SentSummary } | null)?.sent;
   const needsWork = items.some((item) =>
     unitRequests(item, draft).some((request) => requestProblem(item, request))
@@ -126,8 +143,18 @@ export default function Order() {
     navigate("/order/details");
   }
 
-  async function sendPhotos(order: SubmittedOrderRequest) {
-    const failed = await sendItemPhotos(order, draft);
+  async function sendEmail(order: SubmittedOrderRequest) {
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    const hasPhotos = items.some((item) =>
+      unitRequests(item, draft).some(({ photos }) => photos.length > 0)
+    );
+    if (hasPhotos) {
+      setUploading(true);
+      window.addEventListener("beforeunload", warn);
+    }
+    const failed = await sendOrderEmail(order, draft);
+    window.removeEventListener("beforeunload", warn);
+    setUploading(false);
     if (failed.length > 0)
       setNotice(
         `Your order was sent, but your photos for ${failed.join(", ")} weren't. Please send them with the contact form.`
@@ -140,7 +167,7 @@ export default function Order() {
       email: draft.customer.email.trim(),
       missingCount: items.length - order.items.length,
     };
-    void sendPhotos(order);
+    void sendEmail(order);
     Object.values(draft.requests)
       .flat()
       .forEach((request) =>
@@ -162,7 +189,8 @@ export default function Order() {
   }
 
   function renderStep() {
-    if (step === "sent" && sent) return <OrderSent sent={sent} />;
+    if (step === "sent" && sent)
+      return <OrderSent sent={sent} uploading={uploading} />;
     if (items.length === 0)
       return (
         <StatusPanel

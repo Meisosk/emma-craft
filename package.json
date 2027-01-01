@@ -22,6 +22,7 @@
     "@mui/material": "^9.2.0",
     "@mui/styled-engine": "^9.1.1",
     "@supabase/supabase-js": "^2.110.1",
+    "browser-image-compression": "^2.0.2",
     "concurrently": "^10.0.3",
     "cors": "^2.8.5",
     "express": "^4.19.2",
@@ -29,7 +30,7 @@
     "react-dom": "^19.2.7",
     "react-router-dom": "^7.18.1",
     "recharts": "^3.9.2",
-    "sosk-ui-lib": "^0.6.0"
+    "sosk-ui-lib": "^0.7.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

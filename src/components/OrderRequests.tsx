@@ -18,6 +18,7 @@ import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { itemKey, itemLabel } from "../lib/cart";
 import { getOrderPhotos } from "../lib/orderPhotos";
 import {
+  emailFailed,
   getOrderRequests,
   ORDER_STATUSES,
   updateOrderRequestStatus,
@@ -265,7 +266,7 @@ export default function OrderRequests() {
                       status={request.status}
                       onChange={(status) => changeStatus(request, status)}
                     />
-                    {!request.emailSent && (
+                    {emailFailed(request) && (
                       <Chip
                         size="small"
                         variant="outlined"

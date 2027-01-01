@@ -24,6 +24,7 @@ import {
 import { CartItem, ItemRequest } from "../types";
 
 type Update = (prev: ItemRequest) => ItemRequest;
+type Photos = ItemRequest["photos"];
 
 function RequestFields(props: {
   item: CartItem;
@@ -33,10 +34,12 @@ function RequestFields(props: {
   onChange: (update: Update) => void;
 }) {
   const { item, title, request, problem, onChange } = props;
-  const photos = usePhotoAttachments(MAX_MESSAGE_PHOTOS, undefined, [
-    request.photos,
-    (update) => onChange((prev) => ({ ...prev, photos: update(prev.photos) })),
-  ]);
+  const setPhotos = (update: (prev: Photos) => Photos) =>
+    onChange((prev) => ({ ...prev, photos: update(prev.photos) }));
+  const photos = usePhotoAttachments(MAX_MESSAGE_PHOTOS, {
+    state: [request.photos, setPhotos],
+    keepOriginal: true,
+  });
 
   return (
     <Box role="group" aria-label={title ?? itemLabel(item)} data-problem={!!problem}>
