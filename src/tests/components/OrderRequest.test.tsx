@@ -11,10 +11,11 @@ import Order from "../../pages/Order";
 import type { CartItem } from "../../types";
 import { testPhoto } from "../testPhoto";
 
-const { inIds, invoke, rpc } = vi.hoisted(() => ({
+const { inIds, invoke, rpc, upload } = vi.hoisted(() => ({
   inIds: vi.fn(),
   invoke: vi.fn(),
   rpc: vi.fn(),
+  upload: vi.fn(),
 }));
 
 vi.mock("@supabase/supabase-js", () => ({
@@ -27,6 +28,12 @@ vi.mock("@supabase/supabase-js", () => ({
       select: () => ({ in: inIds }),
     }),
     functions: { invoke },
+    storage: {
+      from: (bucket: string) => ({
+        uploadToSignedUrl: (path: string, token: string, file: Blob) =>
+          upload(bucket, path, token, file),
+      }),
+    },
     rpc,
   }),
 }));
@@ -166,6 +173,25 @@ const fillDetails = async (drawer: HTMLElement) => {
   await userEvent.type(within(drawer).getByLabelText("Note (optional)"), "Blue please");
 };
 
+type PhotoCall = {
+  order_id: string;
+  photos?: { product_id: string; size: string | null; unit: number | null }[];
+};
+
+const calls = () =>
+  invoke.mock.calls.map(([, { body }]) => body as PhotoCall);
+
+const giveUploadLinks = (_: string, { body }: { body: PhotoCall }) =>
+  Promise.resolve({
+    data: {
+      uploads: body.photos?.map((_, i) => ({
+        original: { path: `original-${i}`, token: "t" },
+        copy: { path: `copy-${i}`, token: "t" },
+      })),
+    },
+    error: null,
+  });
+
 const submitCalls = () =>
   rpc.mock.calls.filter(([name]) => name === "submit_order_request");
 
@@ -175,7 +201,8 @@ beforeEach(() => {
   inIds.mockReset();
   inIds.mockResolvedValue({ data: [row(candle), row(mug)], error: null });
   rpc.mockReset();
-  invoke.mockReset().mockResolvedValue({ data: {}, error: null });
+  invoke.mockReset().mockImplementation(giveUploadLinks);
+  upload.mockReset().mockResolvedValue({ data: {}, error: null });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -291,7 +318,8 @@ describe("Order request", () => {
       ],
     });
     expect(rpc).toHaveBeenCalledTimes(1);
-    expect(invoke).not.toHaveBeenCalled();
+    expect(calls()).toEqual([{ order_id: "req-1" }]);
+    expect(screen.queryByText(/Sending your photos/)).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Cart, 0 items", hidden: true })
     ).toBeInTheDocument();
@@ -312,7 +340,7 @@ describe("Order request", () => {
 
     await screen.findByRole("heading", { name: "Thanks, Ann!" });
     expect(submitCalls()[0][1].p_note).toBe("Blue please");
-    expect(invoke).not.toHaveBeenCalled();
+    expect(calls()).toEqual([{ order_id: "req-1" }]);
   });
 
   it("needs a photo when the product requires one", async () => {
@@ -360,48 +388,87 @@ describe("Order request", () => {
     await continueToDetails(drawer);
   });
 
-  it("sends each item's photos separately, and says which ones failed", async () => {
+  const orderWithPhotos = async () => {
     mockRpc(submitted([candle, mug]));
-    invoke
-      .mockResolvedValueOnce({ data: {}, error: null })
-      .mockResolvedValueOnce({ data: null, error: new Error("down") });
     renderShop();
     const personalize = await openPersonalize();
     await userEvent.type(wishText(personalize, "Candle"), "Our dog");
     await addPhoto(personalize, "Candle", "dog.png");
     await addPhoto(personalize, "Mug", "cat.png");
-    const drawer = await continueToDetails(personalize);
-    expect(drawer).toHaveTextContent("1 photo uploaded“Our dog”");
-    await fillDetails(drawer);
-    await userEvent.click(within(drawer).getByRole("button", { name: "Send request" }));
-
+    const page = await continueToDetails(personalize);
+    expect(page).toHaveTextContent("1 photo uploaded“Our dog”");
+    await fillDetails(page);
+    await userEvent.click(within(page).getByRole("button", { name: "Send request" }));
     await screen.findByRole("heading", { name: "Thanks, Ann!" });
+  };
+
+  it("uploads every item's photos before the order's one email", async () => {
+    let finish = () => {};
+    const waiting = new Promise<void>((resolve) => (finish = resolve));
+    upload.mockImplementation(() => waiting.then(() => ({ error: null })));
+    await orderWithPhotos();
+
+    expect(submitCalls()[0][1].p_note).toBe(
+      "Candle (8 in): Our dog (1 photo)\nMug: (1 photo)\n\nBlue please"
+    );
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(4));
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Sending your photos. Please keep this page open."
+    );
+    expect(calls()).toEqual([
+      {
+        order_id: "req-1",
+        photos: [
+          { product_id: "1", size: "8 in", unit: null, type: "image/png" },
+          { product_id: "2", size: null, unit: null, type: "image/png" },
+        ],
+      },
+    ]);
+    const leaving = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(true);
+
+    finish();
+    await waitFor(() => expect(calls()).toHaveLength(2));
+    expect(calls()[1]).toEqual({ order_id: "req-1" });
+    await waitFor(() =>
+      expect(screen.queryByText(/Sending your photos/)).not.toBeInTheDocument()
+    );
+    expect(
+      upload.mock.calls.map(([bucket, path, , file]) => [bucket, path, file.type])
+    ).toEqual([
+      ["order-originals", "original-0", "image/png"],
+      ["order-photos", "copy-0", "image/jpeg"],
+      ["order-originals", "original-1", "image/png"],
+      ["order-photos", "copy-1", "image/jpeg"],
+    ]);
+    expect(upload.mock.calls[0][3].name).toBe("dog.png");
+    expect(screen.queryByText(/weren't/)).not.toBeInTheDocument();
+  });
+
+  it("still emails the order when photos fail, and says which ones", async () => {
+    upload.mockImplementation((_, path: string) =>
+      Promise.resolve({
+        error: path.endsWith("-1") ? new Error("too slow") : null,
+      })
+    );
+    await orderWithPhotos();
+
     expect(
       await screen.findByText(/your photos for Mug weren't/)
     ).toBeInTheDocument();
-    expect(submitCalls()[0][1].p_note).toBe(
-      "Candle (8 in): Our dog (1 photo emailed separately)\nMug: (1 photo emailed separately)\n\nBlue please"
-    );
-    const messages = invoke.mock.calls.map(([, { body }]) => [
-      body.get("subject"),
-      body.get("message"),
-      body.getAll("photos").length,
-    ]);
-    expect(messages).toEqual([
-      ["Photos for Candle (8 in) (order request)", "Our dog", 1],
-      ["Photos for Mug (order request)", "These photos are for Mug.", 1],
-    ]);
-    const saved = invoke.mock.calls.map(([, { body }]) => [
-      body.get("order_id"),
-      body.get("product_id"),
-      body.get("size"),
-      body.get("unit"),
-      body.getAll("copies").map((copy: File) => copy.type),
-    ]);
-    expect(saved).toEqual([
-      ["req-1", "1", "8 in", null, ["image/jpeg"]],
-      ["req-1", "2", null, null, ["image/jpeg"]],
-    ]);
+    expect(calls().at(-1)).toEqual({ order_id: "req-1" });
+  });
+
+  it("still emails the order when no photos can be uploaded", async () => {
+    invoke.mockResolvedValue({ data: null, error: new Error("down") });
+    await orderWithPhotos();
+
+    expect(
+      await screen.findByText(/your photos for Candle \(8 in\), Mug weren't/)
+    ).toBeInTheDocument();
+    expect(calls().at(-1)).toEqual({ order_id: "req-1" });
+    expect(upload).not.toHaveBeenCalled();
   });
 
   it("customizes each one of an item separately, unless they're all the same", async () => {
@@ -452,13 +519,12 @@ describe("Order request", () => {
     await screen.findByRole("heading", { name: "Thanks, Ann!" });
 
     expect(submitCalls()[0][1].p_note).toBe(
-      "Candle (8 in) #1: For Ann\nCandle (8 in) #2: For Ben (1 photo emailed separately)\nMug: Blue\n\nBlue please"
+      "Candle (8 in) #1: For Ann\nCandle (8 in) #2: For Ben (1 photo)\nMug: Blue\n\nBlue please"
     );
-    await waitFor(() => expect(invoke).toHaveBeenCalledTimes(1));
-    expect(invoke.mock.calls[0][1].body.get("subject")).toBe(
-      "Photos for Candle (8 in) #2 (order request)"
-    );
-    expect(invoke.mock.calls[0][1].body.get("unit")).toBe("2");
+    await waitFor(() => expect(calls()).toHaveLength(2));
+    expect(calls()[0].photos).toMatchObject([
+      { product_id: "1", size: "8 in", unit: 2 },
+    ]);
   });
 
   it("keeps the cart and shows an error when saving fails", async () => {

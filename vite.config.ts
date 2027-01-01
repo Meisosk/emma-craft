@@ -21,6 +21,7 @@ export default defineConfig(({ mode }) => ({
       "@mui/icons-material/EditOutlined",
       "@mui/icons-material/FavoriteBorder",
       "@mui/icons-material/StorefrontOutlined",
+      "browser-image-compression",
     ],
   },
   resolve: {

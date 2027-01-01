@@ -1,7 +1,7 @@
 import { Link as RouterLink } from "react-router-dom";
 import { Box, Button, Container, Stack, Typography } from "@mui/material";
 import { useTrackPageView } from "../hooks/useTrackPageView";
-import bowlImage from "../assets/hero bowl.jpg";
+import emmaAbout from "../assets/emmaabout.jpg";
 import { CONTACT_SECTION_ID, PRODUCTS_SECTION_ID } from "../lib/constants";
 
 export default function About() {
@@ -20,12 +20,12 @@ export default function About() {
     >
       <Box
         component="img"
-        src={bowlImage}
+        src={emmaAbout}
         alt="Personalized gift bowl"
         sx={{
           display: "block",
           width: "100%",
-          aspectRatio: "4 / 3",
+          aspectRatio: "3 / 4",
           objectFit: "cover",
           borderRadius: 1,
         }}

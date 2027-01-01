@@ -6,7 +6,7 @@ import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
 import { FeatureList, HeroBanner } from "sosk-ui-lib";
-import bowlImage from "../assets/hero bowl.jpg";
+import homePage from "../assets/homepage.jpg";
 import { Products } from "../components/Products";
 import ShopByCategory from "../components/ShopByCategory";
 import UpcomingMarkets from "../components/UpcomingMarkets";
@@ -43,7 +43,7 @@ function WelcomePage() {
         eyebrow="Handmade gifts"
         title="Welcome to my shop!"
         subtitle="Everything is made-to-order with care in Silver Spring, MD! Shop below to find the perfect piece for you (or someone else!), then put in an order request and I’ll be in touch about payment and pickup/shipping. I hope to hear from you soon!"
-        imageSrc={bowlImage}
+        imageSrc={homePage}
         imageAlt="Personalized gift bowl"
         imagePosition="left"
         align="left"

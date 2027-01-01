@@ -172,6 +172,18 @@ describe("Order requests", () => {
     expect(within(item).getAllByRole("link")).toHaveLength(1);
   });
 
+  it("gives a new order's email time to go out", async () => {
+    const created_at = new Date().toISOString();
+    order.mockResolvedValue({
+      data: [request({ email_sent: false, created_at })],
+      error: null,
+    });
+    render(<OrderRequests />);
+
+    const [item] = await entries();
+    expect(within(item).queryByText("Email not sent")).not.toBeInTheDocument();
+  });
+
   it("shows and saves each request's status", async () => {
     order.mockResolvedValue({ data: [request()], error: null });
     single.mockResolvedValue({ data: { id: "req-1" }, error: null });
